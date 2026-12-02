@@ -1,0 +1,13 @@
+{
+  "description": "Normalize SOC context in Wazuh 4.14 alert documents",
+  "processors": [
+    {
+      "script": {
+        "tag": "soc_alert_context",
+        "ignore_failure": true,
+        "lang": "painless",
+        "source": "if (!(ctx.data instanceof Map)) return; def data = ctx.data; def win = data.win instanceof Map ? data.win : null; def event = win != null && win.eventdata instanceof Map ? win.eventdata : [:]; def source = event.ipAddress instanceof String ? event.ipAddress : data.srcip; if (source == null || source == '-' || source == '') source = data.srcip; def destination = data.destip; def process = event.newProcessName == null ? event.image : event.newProcessName; def parent = event.parentProcessName == null ? event.parentImage : event.parentProcessName; def target = event.targetImage; def command = event.commandLine; def dns = event.queryName; def soc = ctx.soc instanceof Map ? ctx.soc : [:]; if (source instanceof String && source != '-' && source != '') soc.source_ip = source.trim(); if (destination instanceof String && destination != '-' && destination != '') soc.destination_ip = destination.trim(); if (process instanceof String && process.length() > 0) soc.process = process.toLowerCase(Locale.ROOT); if (parent instanceof String && parent.length() > 0) soc.parent_process = parent.toLowerCase(Locale.ROOT); if (target instanceof String && target.length() > 0) soc.target_process = target.toLowerCase(Locale.ROOT); if (command instanceof String && command != '' && command != '-') soc.command_length = command.length(); if (dns instanceof String && dns.length() > 0) { dns = dns.trim().toLowerCase(Locale.ROOT); if (dns.endsWith('.')) dns = dns.substring(0, dns.length() - 1); if (dns.length() > 0) soc.dns_name = dns; } if (!soc.isEmpty()) ctx.soc = soc;"
+      }
+    }
+  ]
+}

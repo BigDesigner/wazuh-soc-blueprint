@@ -1,87 +1,19 @@
-# 📢 Slack Alert Integration Guide — Wazuh SOC
+# Wazuh Slack bildirimleri
 
-**Version:** 1.0  
-**Scope:** Automated alerting via Wazuh Integratord daemon.
-
----
-
-## 🛠️ 1. Wazuh Manager Configuration (`ossec.conf`)
-
-Add the following block to your Wazuh manager's configuration file. This setup uses a custom integration script to format the JSON payload for Slack.
+Wazuh’un yerleşik Slack entegrasyonu, minimum kural seviyesine göre bir SOC webhook’una bildirim gönderir. Entegrasyonu mevcut `ossec.conf` dosyasına birleştirin.
 
 ```xml
-<ossec_config>
-  <integration>
-    <name>slack</name>
-    <hook_url>https://hooks.slack.com/services/YOUR_WORK_SPACE/YOUR_BOT/YOUR_SECRET_TOKEN</hook_url> <!-- Replace with your Webhook URL -->
-    <level>10</level> <!-- Alert on level 10 and above -->
-    <alert_format>json</alert_format>
-  </integration>
-</ossec_config>
+<integration>
+  <name>slack</name>
+  <hook_url>https://hooks.slack.com/services/WORKSPACE/APP/SECRET</hook_url>
+  <level>12</level>
+  <alert_format>json</alert_format>
+</integration>
 ```
 
----
+- Webhook’u sır deposundan Manager’a sağlayın. Depoda ve terminal çıktısında gerçek URL kullanmayın. `alert_format` JSON girdiyi seçer. Gönderim sıklığı entegrasyon veya alarm kanalı ayarıyla yönetilir.
+- 10–11 ve 12+ için ayrı kanallar gerekiyorsa seviye aralıklarını ayrı OpenSearch Alerting monitor/trigger’larında tanımlayın. Yüksek ve kritik aralıkları örtüşmeyecek şekilde ayarlayın. Aynı alarmları ayrıca yerleşik Slack’ten göndermeyi kapatarak çift bildirimleri önleyin.
+- Bir kritik örnek alarmın yalnızca doğru kanala ulaştığını doğrulayın. Alarmda politika sahibinin izin verdiği kadar olay bilgisi kullanın. Kanıt bağlantısı için doğrulanmış `id`, agent ve olay zamanını kullanın. Komut satırı, script içeriği, parola/token veya ham log paylaşmayın.
+- Sağlık denetiminde erişim iptali, geçici Slack kesintisi ve tekrar bildirim davranışını kayıt altına alın. Operasyon onayı için [müdahale runbook’u](../runbooks/Incident-Response-Runbook.md) geçerlidir.
 
-## 🎨 2. Recommended Slack Payload Template
-
-The following JSON structure is recommended for the Slack message to ensure SOC analysts have the necessary context at a glance.
-
-```json
-{
-  "attachments": [
-    {
-      "fallback": "Wazuh Alert: ${rule.description}",
-      "color": "#FF0000",
-      "pretext": "🚨 *Wazuh Security Alert*",
-      "title": "Rule: ${rule.description}",
-      "title_link": "https://wazuh-dashboard.internal/app/discover#/",
-      "fields": [
-        {
-          "title": "Severity",
-          "value": "Level ${rule.level}",
-          "short": true
-        },
-        {
-          "title": "Agent Name",
-          "value": "${agent.name}",
-          "short": true
-        },
-        {
-          "title": "Source IP",
-          "value": "${data.srcip}",
-          "short": true
-        },
-        {
-          "title": "MITRE Technique",
-          "value": "${rule.mitre.id} (${rule.mitre.tactic})",
-          "short": false
-        }
-      ],
-      "footer": "Wazuh SOC Blueprint",
-      "ts": "${timestamp}"
-    }
-  ]
-}
-```
-
----
-
-## 🚦 3. Severity-Based Routing Logic
-
-| Wazuh Level | Slack Color | Action |
-|-------------|-------------|--------|
-| **Level 3-7** | `#FFFF00` (Yellow) | Informational / Batch channel |
-| **Level 8-11** | `#FFA500` (Orange) | SOC Main channel |
-| **Level 12-15** | `#FF0000` (Red) | SOC Critical / PagerDuty channel |
-
----
-
-## 💡 SOC Notes for Analysts
-
-- **Deep Link:** Always include a link back to the Wazuh Dashboard filtered by the `alert.id` or `agent.id`.
-- **Throttling:** Use Wazuh's `alert_format` or external logic to prevent alert fatigue during brute-force attacks (already mitigated by the frequency setting in `local_rules.xml`).
-- **Context:** Ensure `rule.groups` are included in the Slack metadata for better searchability within Slack history.
-
----
-
-END OF SLACK INTEGRATION TEMPLATE
+[Wazuh integration](https://documentation.wazuh.com/current/user-manual/reference/ossec-conf/integration.html) · [Slack incoming webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/)

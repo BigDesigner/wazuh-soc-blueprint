@@ -1,40 +1,43 @@
-# 📥 OpenSearch Dashboard Import Guide
+# Wazuh Dashboard kurulum ve kabul rehberi
 
-This guide explains how to transition from the Markdown templates in this repository to functional dashboards in OpenSearch Dashboards.
+## 1. Ortamı hazırla
 
-## 1. Manual Creation (Recommended for Initial Setup)
+Test referansı Wazuh Manager, Indexer ve Dashboard 4.14.10, Dashboard tabanı OpenSearch Dashboards 2.19.6. Wazuh bileşenlerinde aynı patch sürümünü kullanın. Üretim tenant’ından önce ayrı bir staging tenant’ında test edin. Import kullanıcısına Saved Objects yazma yetkisi, analist rollerine yalnızca gereken indeks ve tenant okuma yetkisi verin.
 
-Since field names and index patterns can vary between environments, manual creation ensures the highest compatibility.
+| Veri kaynağı | Kullanım | Kurulum veya kontrol |
+|---|---|---|
+| `wazuh-alerts-*` | SOC 00–08 olay verisi | Wazuh Manager ve Filebeat indexer akışı. Olay zamanı `timestamp`. |
+| `wazuh-monitoring-*` | SOC 08 bağlantı örnekleri | Wazuh Dashboard monitoring ayarı. Güncel durum için Wazuh Agents ekranı. |
+| `wazuh-states-vulnerabilities-*` | SOC 07 CVE–ajan–paket envanteri | Wazuh Vulnerability Detection ve inventory akışı. Filtre için olay zamanı kullanılmaz. |
+| Windows Security / System | Kimlik, RDP, SMB, servis ve görev | Advanced Audit Policy, kullanıcı/grup yönetimi, logon, süreç ve paylaşım denetimi. 4688 için komut satırı kaydını ayrıca açın. |
+| Sysmon / PowerShell | Kayıt defteri, DNS, süreç, script | [Agent örneğini](../config/agent-windows.example.xml) grup ayarına birleştirin. Sysmon config’inde ilgili olayları etkinleştirin. PowerShell script block logging açın. |
+| FIM / SCA | Dosya değişiklikleri ve yapılandırma | Ajan politikalarını kurun ve Windows/Linux örneklerinden gelen ilk sinyali doğrulayın. |
+| VPN / Firewall / MISP / Cloud | Kaynak yönü, dış ağ, TI ve bulut | Firewall için `rule.groups:firewall`, `data.destip`, `data.direction:outbound` veya `egress` üretin. MISP için [JSON alan sözleşmesini](../rules/README.md) kullanın. Kurum decoder’larına göre grupları uyarlayın. |
+| Linux / macOS | Giriş ve sudo görünürlüğü | Ajan grubunda dağıtıma uygun auth/journald veya macOS log toplama yapılandırın. Platform bazlı kapsamı SOC 08 ve Wazuh Agents üzerinden doğrulayın. |
 
-1.  **Open OpenSearch Dashboards.**
-2.  **Go to Visualizations > Create New.**
-3.  **Choose the Type** specified in the template (e.g., Data Table, Horizontal Bar).
-4.  **Copy the DQL** from the `**DQL**` code block in the markdown file.
-5.  **Configure Metrics and Buckets** exactly as described in the `**Metrics**` and `**Buckets**` sections.
-6.  **Add to Dashboard:** Save the visualization and add it to a new or existing dashboard.
+Security/System zaten toplanıyorsa aynı kanalı ikinci `localfile` olarak eklemeyin. Security logon, hesap, süreç, görev ve paylaşım denetimini GPO üzerinden açın. 4688, 4104 ve Sysmon 1 hacmini staging’de ölçün. Script/komut içeriği ile ağ ve kullanıcı verilerini rol ve saklama politikasıyla sınırlayın.
 
-## 2. Infrastructure-as-Code (NDJSON) Approach
+## 2. Site profilini ve zenginleştirmeyi hazırla
 
-To automate deployment, you can use the NDJSON format.
-
-### Template Structure (`.ndjson`)
-
-A standard OpenSearch export file looks like this:
-
-```json
-{"id":"v1","objects":[{"id":"dashboard-id","type":"dashboard","attributes":{"title":"SOC Dashboard-1","panelsJSON":"[...]"},"references":[]}]}
+```sh
+python scripts/build_dashboards.py --site config/site.json --output dashboards/exports/wazuh-soc-site.ndjson
 ```
 
-### How to Generate NDJSON
+`config/site.json` dosyasını [örnekten](../config/site.example.json) çoğaltın. İç ağların tamamını, VPN ağlarını ve ayrıcalıklı grup SID’lerini girin. Eşik varsayılanı kritik seviye 12 ve yüksek seviye 10–11. `vpn_networks` boşsa VPN panelleri yalnızca doğrulanmış `soc.source_zone:vpn` etiketini arar. Kuruma özel çıktı hassas ağ ayrıntılarını içerir. Özel paketi sürüm arşivine yüklemeden önce kurum kurallarına göre taşıyın.
 
-1.  **Build one dashboard manually** following Step 1.
-2.  **Go to Stack Management > Saved Objects.**
-3.  **Select the Dashboard** and click **Export**.
-4.  **Save the .ndjson file** in the `dashboards/exports/` directory of this repo.
-5.  This file can now be version-controlled and imported into other environments.
+1. [Pipeline gövdesini](../config/alerts-soc-pipeline.json) `PUT _ingest/pipeline/wazuh-soc-context` ile staging’de kaydedin. `_simulate?verbose=true` ile Windows 4688, 4624, Sysmon 22 ve firewall örneklerini çalıştırın. Her işlemde `success` ve beklenen `soc.*` alanlarını kontrol edin.
+2. [Mapping gövdesini](../config/alerts-soc-mapping.json) bir staging alert indeksinde `PUT <test-alerts-index>/_mapping` ile doğrulayın. Sonraki indeksler için bağımsız bir yüksek öncelikli şablon oluşturmadan, Wazuh’un etkin alert şablonuna bu alanları birleştirin. Mevcut eşleme ve ayarları yedekleyin.
+3. Etkin yazma şablonuna `index.final_pipeline` eklemeden önce varsa mevcut final pipeline ile birleştirme stratejisini doğrulayın. Yeni kayıtlar için seçili staging indeksinde çalıştırın. Mevcut verinin tarihsel boşluğu için gerekirse ayrı hedefe kontrollü yeniden indeksleme planlayın.
+4. `python scripts/check_sources.py --url https://INDEXER:9200 --ca /path/to/root-ca.pem --site config/site.json --verify-queries` komutunu okuma rolüyle çalıştırın. Kimlik bilgileri `SOC_INDEXER_USER` ve `SOC_INDEXER_PASSWORD` ortam değişkenlerinden alınır. Kaynak veya alan uyumsuzluğu çıkış kodu 1 üretir. Kaynak sayısı sıfırsa veri beklentisini, toplama penceresini ve dashboard tenant yetkilerini birlikte kontrol edin.
 
-## 3. Best Practices
+IP sınıflandırması OpenSearch IP alanlarına, özel adres aralıklarına ve site CIDR listesine dayanır. NAT ve VPN çıkış senaryolarında bağlantı kaydıyla teyit edin. Müşteri IP’lerinin coğrafi konumu veya kötü niyeti bu sorgulardan çıkarılmaz.
 
-- **Field Mapping:** Ensure `win.eventdata.*` fields are mapped correctly in your index pattern.
-- **Refresh Interval:** Set a reasonable refresh interval (e.g., 1 minute) for live SOC monitoring.
-- **Time Range:** Use "Last 24 hours" as the default but allow analysts to override for investigations.
+## 3. Dashboard’ları içe aktar
+
+1. Staging tenant’ında **Dashboard management → Saved objects → Import** ekranını açın. Varsayılan veya siteye özel NDJSON dosyasını seçin. İlk testte **Request action on conflict** kullanın.
+2. 9 dashboard, 65 veri paneli, 9 gezinme paneli ve 3 veri görünümü olan 86 nesne içe aktarılır. Aynı tenant’ta sürüm güncellemesi için aynı kimliklerle üzerine yazın. Özel linklerin kimlikleri sabit olduğundan **Create new copies** kullanıldığında menü yeni kopyalara kendiliğinden yönlenmez.
+3. SOC 00 ekranını açın. Kartlar, grafikler ve ham olay tabloları hata vermeden yüklenmeli. Telemetri ve zafiyet kaynakları hiç oluşturulmadıysa ilgili paneller veri kaynağı hatası gösterebilir. Zenginleştirme alanı veya belirli olay kaynağı eksikse sıfır sonuç veya boş sütun beklenir. Staging verisiyle doğrulanan her kaynak için durumu kabul kaydına ekleyin.
+4. Kaynak eşlemesi kuruma özel ise üç SOC index pattern kaydını düzenleyin ve alanları yenileyin. Çalışan kaynakla bir örnek olayın dashboard, ham olay tablosu ve Discover arasında aynı `id` ile izlenebildiğini doğrulayın.
+5. Kabulden sonra üretim tenant’ındaki mevcut ilgili nesneleri ilişkileriyle dışa aktarın. Site paketi import edilince analist rolleriyle tekrar smoke test yapın. Geri alma için önceki export’u aynı kimliklerle geri içe aktarın. İlk kurulum geri alınırken yalnızca `wazuh-soc-` kimlikli paketin nesnelerini hedefleyin.
+
+[Wazuh dashboard oluşturma](https://documentation.wazuh.com/current/user-manual/wazuh-dashboard/creating-custom-dashboards.html) · [Saved Objects](https://docs.opensearch.org/latest/dashboards/management/saved-objects/) · [Ingest pipeline](https://docs.opensearch.org/latest/api-reference/ingest-apis/ingest-pipelines/)

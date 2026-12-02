@@ -12,4 +12,9 @@ Thumbs.db
 
 # OpenSearch/Wazuh Exports
 *.ndjson
-!dashboards/exports/*.ndjson
+!dashboards/exports/wazuh-soc.ndjson
+__pycache__/
+config/site.json
+.env
+.env.*
+!*.example

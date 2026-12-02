@@ -1,238 +1,84 @@
-# SOC Dashboard-1 — Authentication & Correlation (Production Template)
+# SOC 01 | Kimlik Doğrulama ve Korelasyon
 
-**Index pattern:** `wazuh-alerts-*`
-**Time range:** `Last 24 hours` (default; override per investigation)
-**Query language:** **DQL**
+Önce eşik uyarılarına ve trende bakın. Uzun zaman aralığında grafik kovaları büyüyebilir. Sonuç ve zaman sırasını ham olay satırlarında, kullanıcı etki alanı ve hedef host ile teyit edin.
 
-> Dashboard-1 purpose: authentication failure/success baselining + fast correlation to source IP and targeted users.
+Bu dosya `scripts/catalog.py` üzerinden üretilir. Varsayılan olay penceresi 24 saattir.
 
----
+## Panel 1 — Başarısız giriş
 
-## Panel 1 — SOC | KPI | Failed Logins
+- Görünüm `Sayaç`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
 
-**Purpose:** Global authentication failure indicator.
-
-**DQL**
-```dql
-rule.groups:authentication_failed
+```lucene
+(data.win.system.channel:Security AND data.win.system.eventID:(4625)) OR (NOT _exists_:data.win.system.eventID AND rule.groups:(authentication_failed))
 ```
 
-**Visualization:** Metric
+## Panel 2 — Aynı kaynaktan giriş hatası eşiği
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Failed Logins`
+- Görünüm `Sayaç`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Yerel Wazuh kuralı 50 olay / 300 s. Analist eşiği ve motor eşiği ayrı etiketlenir.
 
-**SOC notes**
-- Sudden jump → brute-force / password spray.
-- Correlate with **Panel 2** (Source IP) and **Panel 3** (Target users).
-- Severity guidance: **Medium → High** if spike detected.
-
----
-
-## Panel 2 — SOC | Top | Source IP (Failed Logins)
-
-**Purpose:** Top attacking source IP addresses (user accounts only).
-
-**DQL**
-```dql
-rule.groups:authentication_failed
-AND data.win.eventdata.ipAddress:*
-AND NOT data.win.eventdata.targetUserName:*$
+```lucene
+rule.id:100300
 ```
 
-**Visualization:** Horizontal Bar
+## Panel 3 — Başarısız giriş trendi · 5 dk hedef
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Failed Attempts`
+- Görünüm `Zaman serisi`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Zaman aralığı `5m`
 
-**Buckets**
-- Aggregation: `Terms`
-- Field: `data.win.eventdata.ipAddress`
-- Order by: `Count`
-- Order: `Descending`
-- Size: `15`
-- Custom Label: `Source IP`
-
-**SOC notes**
-- Public IP → external brute-force.
-- Internal IP → lateral movement risk.
-- Action: reputation check + firewall review.
-- Severity: **High** if repeated.
-
----
-
-## Panel 3 — SOC | Top | Target Users (Failed Logins)
-
-**Purpose:** Most targeted user accounts (exclude machine accounts).
-
-**DQL**
-```dql
-rule.groups:authentication_failed
-AND data.win.eventdata.targetUserName:*
-AND NOT data.win.eventdata.targetUserName:*$
+```lucene
+(data.win.system.channel:Security AND data.win.system.eventID:(4625)) OR (NOT _exists_:data.win.system.eventID AND rule.groups:(authentication_failed))
 ```
 
-**Visualization:** Vertical Bar
+## Panel 4 — Windows başarısız giriş kaynakları
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Failed Attempts`
+- Görünüm `Toplam tablosu`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `data.win.eventdata.ipAddress`
 
-**Buckets**
-- Aggregation: `Terms`
-- Field: `data.win.eventdata.targetUserName`
-- Order by: `Count`
-- Order: `Descending`
-- Size: `15`
-- Custom Label: `Target User`
-
-**SOC notes**
-- Admin accounts targeted → privilege escalation attempt.
-- Single user heavy targeting → password guessing/spray.
-- Severity: **Medium → High** (High if privileged users).
-
----
-
-## Panel 4 — SOC | Spike | Failed Logins (5m)
-
-**Purpose:** Detect brute-force timing pattern.
-
-**DQL**
-```dql
-rule.groups:authentication_failed
+```lucene
+data.win.system.channel:Security AND data.win.system.eventID:(4625) AND _exists_:data.win.eventdata.ipAddress AND NOT data.win.eventdata.ipAddress:("-" OR "::1" OR 127.* OR "0.0.0.0") AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
 ```
 
-**Visualization:** Line Chart
+## Panel 5 — Hedeflenen Windows hesapları
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Events`
+- Görünüm `Toplam tablosu`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `data.win.eventdata.targetDomainName`, `data.win.eventdata.targetUserName`
 
-**Buckets**
-- X-axis:
-  - Aggregation: `Date Histogram`
-  - Field: `@timestamp`
-  - Interval: `5m`
-  - Custom Label: `Time (5m)`
-
-**SOC notes**
-- Detection logic (baseline starter): **>50 events / 5 minutes** → probable brute wave.
-- Flat continuous → credential stuffing.
-- Sharp spike → password spray burst.
-- Severity: **High**.
-
----
-
-## Panel 5 — SOC | Source IP Spike (5m > 15 fails)
-
-**Purpose:** Identify concentrated attack sources (per-IP, short window).
-
-**DQL**
-```dql
-rule.groups:authentication_failed
-AND data.win.eventdata.ipAddress:*
-AND NOT data.win.eventdata.targetUserName:*$
+```lucene
+data.win.system.channel:Security AND data.win.system.eventID:(4625) AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
 ```
 
-**Visualization:** Bar Chart (Split by IP + timeline)
+## Panel 6 — Kaynak IP zaman çizelgesi · ilk 10
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Failed Attempts`
+- Görünüm `Zaman serisi`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `data.win.eventdata.ipAddress`
+- Zaman aralığı `5m`
+- İlk 10 seçimi her zaman kovası içindir. Uzun zaman aralığında kova boyutunu grafik ekseninden doğrulayın.
 
-**Buckets**
-- Split series:
-  - Aggregation: `Terms`
-  - Field: `data.win.eventdata.ipAddress`
-  - Order by: `Count`
-  - Order: `Descending`
-  - Size: `10`
-  - Custom Label: `Source IP`
-- X-axis:
-  - Aggregation: `Date Histogram`
-  - Field: `@timestamp`
-  - Interval: `5m`
-  - Custom Label: `Time (5m)`
-
-**SOC notes**
-- Operational threshold: manual review if **any IP > 15 failures / 5 minutes**.
-- Severity: **High**; **Critical** if external IP + admin targeting.
-
----
-
-## Panel 6 — SOC | Correlation | Failed vs Success (Users)
-
-**Purpose:** User-based authentication behavior correlation (failed vs success).
-
-**DQL**
-```dql
-rule.groups:(authentication_failed OR authentication_success)
-AND data.win.eventdata.targetUserName:*
-AND NOT data.win.eventdata.targetUserName:*$
+```lucene
+data.win.system.channel:Security AND data.win.system.eventID:(4625) AND _exists_:data.win.eventdata.ipAddress AND NOT data.win.eventdata.ipAddress:("-" OR "::1" OR 127.* OR "0.0.0.0") AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
 ```
 
-**Visualization:** Data Table
+## Panel 7 — Başarı ve hata olayları · zaman sıralı
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Events`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.targetDomainName`, `data.win.eventdata.targetUserName`, `data.win.eventdata.ipAddress`, `data.win.eventdata.logonType`, `data.win.system.eventID`, `rule.level`
+- Aynı hesap/etki alanı + kaynak IP + hedef host üzerinde hata sonrası başarıyı zaman sırasıyla doğrulayın.
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `data.win.eventdata.targetUserName`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: `20`
-   - Custom Label: `Target User`
-2) Aggregation: `Terms`
-   - Field: `rule.groups`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: `10`
-   - Custom Label: `Auth Result`
-
-**SOC notes**
-- Many fails + later success → possible credential compromise.
-- Success only → normal behavior.
-- Fail only → brute attempt.
-- Severity: **Medium → High** (escalate on fail→success pattern).
-
----
-
-## Panel 7 — SOC | Network Logons | Success (Users Only)
-
-**Purpose:** Successful SMB/network logons (LogonType 3) for user accounts.
-
-**DQL**
-```dql
-rule.groups:authentication_success
-AND data.win.eventdata.logonType:3
-AND data.win.eventdata.targetUserName:*
-AND NOT data.win.eventdata.targetUserName:*$
+```lucene
+data.win.system.channel:Security AND data.win.system.eventID:(4624 OR 4625) AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
 ```
-
-**Visualization:** Horizontal Bar
-
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Successful Logons`
-
-**Buckets**
-- Aggregation: `Terms`
-- Field: `data.win.eventdata.targetUserName`
-- Order by: `Count`
-- Order: `Descending`
-- Size: `15`
-- Custom Label: `User Account`
-
-**SOC notes**
-- Sudden rise → lateral movement.
-- Service accounts dominating → may be expected.
-- User accounts spiking → suspicious workstation pivot.
-- Severity: **Medium**; **High** if unusual pivot patterns.
-
----
-
-END OF DASHBOARD-1 TEMPLATE

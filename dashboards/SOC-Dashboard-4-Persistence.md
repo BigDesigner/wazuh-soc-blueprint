@@ -1,221 +1,94 @@
-# SOC Dashboard-4 — Persistence & Lateral Movement (Production Template)
+# SOC 04 | Kalıcılık, Yanal Hareket ve Dosya Bütünlüğü
 
-**Index pattern:** `wazuh-alerts-*`  
-**Time range:** `Last 24 hours` (default; override per investigation)  
-**Query language:** **DQL**
+LogonType 3 genel ağ oturumudur. SMB/paylaşım erişimi için 5140/5145, NTLM için hedef ve ek bağlam kullanın. 4697 ve 7045 aynı servis kurulumuna ait iki ayrı kayıt olabilir.
 
-> Dashboard-4 purpose: Detect persistence mechanisms (scheduled tasks, registry autorun, service creation) and lateral movement indicators (SMB spikes, NTLM relay/PtH).
+Bu dosya `scripts/catalog.py` üzerinden üretilir. Varsayılan olay penceresi 24 saattir.
 
----
+## Panel 1 — SMB paylaşım erişimleri
 
-## Panel 1 — SOC | Persistence | Scheduled Tasks (4698)
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.ipAddress`, `data.win.eventdata.subjectUserName`, `data.win.eventdata.shareName`, `data.win.eventdata.relativeTargetName`
 
-**Purpose:** Detect creation of new scheduled tasks which is a common persistence mechanism.
-
-**DQL**
-```dql
-data.win.system.eventID:4698
+```lucene
+data.win.system.channel:Security AND data.win.system.eventID:(5140 OR 5145)
 ```
 
-**Visualization:** Data Table
+## Panel 2 — Ağ oturumu trendi · LogonType 3
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Scheduled Tasks Created`
+- Görünüm `Zaman serisi`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Zaman aralığı `5m`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.taskName`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `Task Name`
-
-**SOC notes**
-- New task creation on unexpected host → investigate for persistence.
-- Off-hours task creation → highly suspicious, correlate with 4672/4688.
-- Verify task creator (subjectUserName) against baseline.
-- Severity: **High**
-
----
-
-## Panel 2 — SOC | Persistence | Registry Run/RunOnce Keys
-
-**Purpose:** Monitor modifications to Registry Run and RunOnce keys used for malware autostart.
-
-**DQL**
-```dql
-rule.groups:registry AND data.win.eventdata.targetObject:(*\\Run\\* OR *\\RunOnce\\*)
+```lucene
+data.win.system.channel:Security AND data.win.system.eventID:(4624) AND data.win.eventdata.logonType:3 AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
 ```
 
-**Visualization:** Data Table
+## Panel 3 — NTLM ağ oturumları
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Registry Modifications`
+- Görünüm `Toplam tablosu`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.targetUserName`, `data.win.eventdata.ipAddress`
+- NTLM sinyali relay veya Pass-the-Hash için tek başına yetersizdir.
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.targetObject`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `Registry Key`
-
-**SOC notes**
-- New Run/RunOnce entry → potential malware persistence.
-- Correlate with process creation (4688/Sysmon) for the binary path.
-- Unknown binary paths or temp directory locations → investigate immediately.
-- Severity: **High**
-
----
-
-## Panel 3 — SOC | Lateral | SMB Logon Spike (Type 3, 5m)
-
-**Purpose:** Detect sudden bursts of SMB authentication which may indicate automated lateral movement or worm propagation.
-
-**DQL**
-```dql
-rule.groups:authentication_success 
-AND data.win.eventdata.logonType:3 
-AND data.win.eventdata.targetUserName:* 
-AND NOT data.win.eventdata.targetUserName:*$
+```lucene
+data.win.system.channel:Security AND data.win.system.eventID:(4624) AND data.win.eventdata.logonType:3 AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON") AND data.win.eventdata.authenticationPackageName:NTLM
 ```
 
-**Visualization:** Line Chart
+## Panel 4 — Zamanlanmış görev değişiklikleri
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `SMB Logon Events`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.taskName`, `data.win.eventdata.subjectUserName`, `data.win.system.eventID`
 
-**Buckets**
-- X-axis:
-  - Aggregation: `Date Histogram`
-  - Field: `@timestamp`
-  - Interval: `5m`
-  - Custom Label: `Time (5m)`
-
-**SOC notes**
-- Sudden spike → possible automated lateral movement burst or scanning.
-- Flat elevated baseline → potential worm propagation or misconfigured service.
-- Correlate with Dashboard-1 Panel 7 (user-level SMB baseline).
-- Severity: **High**
-
----
-
-## Panel 4 — SOC | Lateral | NTLM Logons (Relay / PtH Context)
-
-**Purpose:** Identify NTLM authentication usage to detect potential NTLM Relay or Pass-the-Hash (PtH) attacks.
-
-**DQL**
-```dql
-data.win.system.eventID:4624 
-AND data.win.eventdata.authenticationPackageName:NTLM 
-AND data.win.eventdata.targetUserName:* 
-AND NOT data.win.eventdata.targetUserName:*$
+```lucene
+data.win.system.channel:Security AND data.win.system.eventID:(4698 OR 4699 OR 4702)
 ```
 
-**Visualization:** Data Table
+## Panel 5 — Servis kurulumu · 4697 / 7045
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `NTLM Logon Events`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.serviceName`, `data.win.eventdata.imagePath`, `data.win.eventdata.serviceFileName`, `data.win.eventdata.accountName`, `data.win.system.eventID`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.targetUserName`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `User`
-
-3) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.ipAddress`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `Source IP`
-
-**Columns (display context)**
-- `@timestamp`
-- `agent.name`
-- `data.win.eventdata.targetUserName`
-- `data.win.eventdata.ipAddress`
-- `data.win.eventdata.workstationName`
-
-**SOC notes**
-- NTLM in Kerberos-only environment → suspicious relay attempt.
-- Same IP authenticating to multiple hosts via NTLM → Pass-the-Hash indicator.
-- Unexpected NTLM from server segment → investigate immediately.
-- Severity: **Medium → High** (context dependent)
-
----
-
-## Panel 5 — SOC | Persistence | Service Creation (7045)
-
-**Purpose:** Detect creation of new Windows services which can be used for persistence or remote command execution.
-
-**DQL**
-```dql
-data.win.system.eventID:7045
+```lucene
+(data.win.system.channel:Security AND data.win.system.eventID:(4697)) OR (data.win.system.channel:System AND data.win.system.eventID:(7045))
 ```
 
-**Visualization:** Data Table
+## Panel 6 — Run / RunOnce kayıt defteri değişiklikleri
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Services Created`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.targetObject`, `data.win.eventdata.image`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
+```lucene
+rule.id:100203
+```
 
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.serviceName`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `Service Name`
+## Panel 7 — Dosya bütünlüğü değişiklikleri
 
-**Columns (display context)**
-- `@timestamp`
-- `agent.name`
-- `data.win.eventdata.serviceName`
-- `data.win.eventdata.imagePath`
-- `data.win.eventdata.accountName`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `syscheck.event`, `syscheck.path`, `rule.description`
 
-**SOC notes**
-- Unknown service binary path → possible backdoor persistence.
-- Service running as SYSTEM → high-risk persistence or privilege escalation.
-- Service from temp/download folders → immediate investigation required.
-- Correlate with 4697 (Service Installed event).
-- Severity: **Critical**
+```lucene
+rule.groups:syscheck
+```
 
----
+## Panel 8 — Dosya bütünlüğü hacmi · 5 dk hedef
 
-END OF DASHBOARD-4 TEMPLATE
+- Görünüm `Zaman serisi`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Zaman aralığı `5m`
+
+```lucene
+rule.groups:syscheck
+```

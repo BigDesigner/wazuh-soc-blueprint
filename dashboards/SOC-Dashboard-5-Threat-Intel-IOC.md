@@ -1,209 +1,62 @@
-# SOC Dashboard-5 — Threat Intelligence & IOC Monitoring (Production Template)
+# SOC 05 | Tehdit İstihbaratı, Ağ ve DNS
 
-**Index pattern:** `wazuh-alerts-*`  
-**Time range:** `Last 24 hours` (default; override per investigation)  
-**Query language:** **DQL**
+Pozitif IOC sonucunu kaynağı ve zamanı ile inceleyin. DNS TLD ve dış trafik panelleri araştırma sinyalidir. Dış trafik yönü bir firewall decoder/entegrasyonundan gelmelidir.
 
-> Dashboard-5 purpose: Surface threat intelligence matches, suspicious outbound destinations, malware hash detections, DNS anomalies, and MITRE ATT&CK technique distribution.
+Bu dosya `scripts/catalog.py` üzerinden üretilir. Varsayılan olay penceresi 24 saattir.
 
----
+## Panel 1 — Pozitif IOC eşleşmeleri
 
-## Panel 1 — SOC | TI | Threat Intel Matches
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.integration`, `data.ioc.value`, `data.virustotal.source.file`, `data.virustotal.permalink`, `rule.description`
 
-**Purpose:** Surface threat intelligence hits from integrated feeds or enrichment pipelines.
-
-**DQL**
-```dql
-rule.groups:threat_intel
+```lucene
+(rule.id:87105 OR rule.groups:threat_intel_positive)
 ```
 
-**Visualization:** Data Table
+## Panel 2 — Zararlı yazılım kanıtları
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Threat Intel Hits`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `rule.id`, `data.virustotal.malicious`, `data.virustotal.source.sha1`, `data.virustotal.source.file`, `syscheck.sha256_after`, `rule.description`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `rule.description`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `Detection Rule`
-
-**Columns (display context)**
-- `@timestamp`
-- `agent.name`
-- `data.srcip`
-- `data.destip`
-- `rule.description`
-- `rule.level`
-
-**SOC notes**
-- Any hit → validate IOC freshness and asset criticality immediately.
-- Multiple hits from the same host → possible active compromise, isolate host.
-- High rule.level (≥12) → immediate escalation to Tier 2/3.
-- Severity: **High → Critical** (depends on rule.level and asset criticality)
-
----
-
-## Panel 2 — SOC | TI | Suspicious Outbound Destinations (Non-RFC1918)
-
-**Purpose:** Identify top external destination IPs to detect potential C2 beaconing or data exfiltration.
-
-**DQL**
-```dql
-rule.groups:firewall AND NOT data.destip:(10.* OR 192.168.* OR 172.16.*)
+```lucene
+rule.id:87105 OR rule.groups:(malware OR virustotal_malicious OR windows_defender_malware)
 ```
 
-**Visualization:** Horizontal Bar
+## Panel 3 — Dışa giden bağlantıların hedefleri
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Outbound Connections`
+- Görünüm `Toplam tablosu`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `soc.destination_ip`
+- Yalnızca yönü decoder tarafından belirtilen uyarılar. Trafik hacmi ve beaconing ayrı ölçülür.
 
-**Buckets**
-- Aggregation: `Terms`
-- Field: `data.destip`
-- Order by: `Count`
-- Order: `Descending`
-- Size: 15
-- Custom Label: `Destination IP`
-
-**SOC notes**
-- High-volume destination → potential C2 beaconing or large data transfer.
-- Destinations in sanctioned countries or unexpected regions → geopolitical risk.
-- Correlate destination IP with threat intel feeds for known bad actors.
-- Severity: **Medium → High** (escalate on TI match or anomalous volume)
-
----
-
-## Panel 3 — SOC | TI | Malware Hash Detections
-
-**Purpose:** Monitor for known malware hash detections from AV, EDR, or Sysmon enrichment.
-
-**DQL**
-```dql
-rule.groups:malware
+```lucene
+rule.groups:(firewall) AND data.direction:(outbound OR egress) AND _exists_:soc.destination_ip AND NOT soc.destination_ip:("10.0.0.0/8" OR "172.16.0.0/12" OR "192.168.0.0/16" OR "0.0.0.0/8" OR "100.64.0.0/10" OR "127.0.0.0/8" OR "169.254.0.0/16" OR "192.0.0.0/24" OR "192.0.2.0/24" OR "192.88.99.0/24" OR "198.18.0.0/15" OR "198.51.100.0/24" OR "203.0.113.0/24" OR "224.0.0.0/4" OR "240.0.0.0/4" OR "::/128" OR "::1/128" OR "64:ff9b:1::/48" OR "100::/64" OR "2001:db8::/32" OR "3fff::/20" OR "fc00::/7" OR "fe80::/10" OR "ff00::/8") AND NOT soc.destination_ip:("10.0.0.0/8" OR "172.16.0.0/12" OR "192.168.0.0/16" OR "fc00::/7")
 ```
 
-**Visualization:** Data Table
+## Panel 4 — DNS izleme listesi
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Malware Detections`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `soc.dns_name`, `data.win.eventdata.image`, `data.win.eventdata.queryStatus`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `rule.description`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `Detection`
-
-**Columns (display context)**
-- `@timestamp`
-- `agent.name`
-- `file.hash`
-- `file.path`
-- `rule.description`
-
-**SOC notes**
-- Any detection → immediate host isolation assessment.
-- Multiple hosts with the same hash → active malware propagation in the network.
-- File in system32, temp, or download folders → high-risk execution path.
-- Severity: **Critical**
-
----
-
-## Panel 4 — SOC | TI | DNS Suspicious TLD Watchlist
-
-**Purpose:** Detect DNS queries to suspicious top-level domains (TLDs) often used for malicious infrastructure.
-
-**DQL**
-```dql
-rule.groups:dns AND data.query:(*.xyz OR *.top OR *.ru OR *.click OR *.gq)
+```lucene
+data.win.system.providerName:"Microsoft-Windows-Sysmon" AND data.win.system.eventID:(22) AND soc.dns_name:(*.xyz OR *.top OR *.click OR *.gq)
 ```
 
-**Visualization:** Data Table
+## Panel 5 — ATT&CK etiketli uyarılar · ilk teknikler
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Suspicious DNS Queries`
+- Görünüm `Toplam tablosu`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `rule.mitre.id`
+- Çok etiketli belge birden çok kovaya girebilir. Hacim, teknik kapsama oranını veya saldırı evresini ölçmez.
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `data.query`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `Domain`
-
-3) Sub Aggregation: `Terms`
-   - Field: `data.srcip`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 20
-   - Custom Label: `Source IP`
-
-**SOC notes**
-- Repeated queries to same suspicious domain → possible C2 callback or beaconing.
-- High query volume from a single host → DNS tunneling indicator.
-- New domain not in the organization's baseline → investigative pivot point.
-- Severity: **Medium → High** (context dependent)
-
----
-
-## Panel 5 — SOC | TI | MITRE ATT&CK Technique Distribution
-
-**Purpose:** Overview of detected MITRE ATT&CK techniques for reporting and coverage analysis.
-
-**DQL**
-```dql
-rule.mitre.id:*
+```lucene
+_exists_:rule.mitre.id
 ```
-
-**Visualization:** Pie
-
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Technique Hits`
-
-**Buckets**
-- Aggregation: `Terms`
-- Field: `rule.mitre.id`
-- Order by: `Count`
-- Order: `Descending`
-- Size: 15
-- Custom Label: `MITRE Technique`
-
-**SOC notes**
-- Dominant technique → indicates the active phase of an ongoing attack.
-- Unexpected technique appearance → new threat vector being exploited.
-- Use for weekly/monthly SOC reporting and detection coverage gap analysis.
-- Severity: **Low** (informational / reporting)
-
----
-
-END OF DASHBOARD-5 TEMPLATE

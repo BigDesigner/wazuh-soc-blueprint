@@ -1,80 +1,29 @@
-# 🚑 Incident Response Master Runbook — Wazuh SOC
+# SOC olay müdahalesi
 
-**Version:** 1.0  
-**Status:** Production Ready  
-**Scope:** Standardized response flow for alerts triggered via Wazuh SOC Blueprints.
+## İlk 10 dakika
 
----
+1. SOC 00 kritik kuyruğunda kural ID’si, uyarı `id`, agent ve olay zamanını kaydedin. SOC 08’de kaynağın sinyal verdiğini kontrol edin.
+2. Vaka açın ve sahip atayın. Kural seviyesi, etkilenen varlığın iş kritikliği, olayın devam edip etmediği ve kanıt gücüyle vaka önceliğini belirleyin.
+3. Kimlik için SOC 01–03, kalıcılık SOC 04, IOC SOC 05, süreç SOC 06 ve zafiyet SOC 07 ekranlarından olay zaman çizelgesi oluşturun. Ham satır için Discover’da aynı `id` ve zaman penceresini kullanın.
+4. Agent kimliğini ve durumunu Wazuh Agents ekranında veya `/var/ossec/bin/agent_control -i AGENT_ID` ile doğrulayın. `agent_control -L` kullanılabilir Active Response komutlarını listeler.
+5. Kanıtı SHA-256, edinme zamanı ve erişim kayıtlarıyla onaylı konuma kaydedin. Discover olayları CSV/JSON olarak, Saved Objects ise yapılandırma yedeği için NDJSON olarak ayrılır.
 
-## 🚦 1. Triage & Identification (Phase 1)
+## Karar, sahip ve hedef süre
 
-When an alert is received, follow this strict investigative order using the Wazuh Dashboard and CLI.
+| Vaka | İlk sahip | Hedef ilk yanıt |
+|---|---|---|
+| Kritik ve sürmekte olan hesap, zararlı süreç veya dış erişim | SOC lead ve IR on-call | 10 dk |
+| Yüksek şüphe ve ek kanıt gereken sinyal | Tier 2 | 15 dk |
+| Başarısız giriş, baseline veya kaynak anormalliği | Tier 1 | 30 dk |
+| Telemetri kesintisi | SIEM platform sahibi | Varlık kritikliğine göre aynı SLA |
 
-### 1.1 Scope Definition
-- **Hosts:** Identify all affected `agent.name`.
-- **Users:** List all `data.win.eventdata.targetUserName`.
-- **Network:** Extract `data.win.eventdata.ipAddress` (Source) and `data.destip` (Destination).
+Kurum vaka yönetiminde on-call iletişim yolu ve yedek sorumlu bulunur. SLA başlangıcı, teyit, müdahale ve toparlanma zamanları aynı vakaya yazılır.
 
-### 1.2 Timeline Analysis
-- Filter by `agent.id` and the specific `alert.id`.
-- Check for "Spike vs. Baseline" using Dashboard-1 (Auth) or Dashboard-4 (SMB Spike).
+## Müdahale ve geri dönüş
 
-### 1.3 Wazuh CLI Helper Commands
-```bash
-# Check agent status and OS version
-/var/ossec/bin/agent_control -i <AGENT_ID>
+- Doğrulanmış kötü amaçlı kaynak IP için ağ ekibiyle kapsamı ve istisnaları belirleyin. Wazuh’un IP engellemesi yalnızca o adresi engeller. Cihaz izolasyonu için kurumun yetkili EDR/ağ izolasyon yolunu kullanın. Yönetim ve can güvenliği etkilerinde ilgili varlık sahibiyle koordine edin.
+- Hesap etkisinde IdP/AD sahibi ile parolayı ve erişimi sıfırlayın. Mevcut oturum, refresh token ve biletler için kullanılan kimlik altyapısına özgü iptali doğrulayın.
+- Müdahale öncesi kanıtı, onay veren rolü, uygulanacak kapsamı ve geri alma koşulunu vakaya ekleyin. Aksiyon sonrası bağlantı/iş servisi testini kaydedin.
+- Güvenli toparlanma sonrası vaka zaman çizelgesini tamamlayın. Tekrarlanan uyarılar için deduplikasyon ve eşik değişikliklerini örnek olaylarla test edin.
 
-# List active responses currently running on the agent
-/var/ossec/bin/agent_control -L
-
-# Verify rule details that triggered the alert
-grep "id=\"<RULE_ID>\"" /var/ossec/ruleset/rules/*.xml
-```
-
----
-
-## ⚖️ 2. Escalation Matrix
-
-| Incident Type | Initial Severity | Escalation Path | SLA (Response) |
-|---------------|------------------|-----------------|----------------|
-| **Brute Force (Failures)** | Medium | Tier 1 Analyst | 30 mins |
-| **Auth Success from Unknown IP**| High | Tier 2 / SOC Lead | 15 mins |
-| **Privileged Group Change** | Critical | SOC Manager / CISO | 5 mins |
-| **Malware / C2 Beaconing** | Critical | IR Team / NetSec | 10 mins |
-
----
-
-## 🛡️ 3. Containment & Eradication (Phase 2)
-
-### 3.1 Host Isolation (Wazuh Active Response)
-If the compromise is confirmed, use Wazuh Active Response to isolate the host.
-```bash
-# Trigger a custom script to block a source IP at the agent firewall
-/var/ossec/bin/agent_control -b <SOURCE_IP> -f <SCRIPT_NAME> -u <AGENT_ID>
-```
-
-### 3.2 Account Lockdown
-- Reset passwords for all affected `targetUserName`.
-- Disable compromised accounts until full forensic analysis is complete.
-- Revoke all active sessions (Kerberos tickets/NTLM).
-
----
-
-## 🔍 4. Forensic Evidence Checklist
-
-- [ ] **Process Tree:** Review Dashboard-6 for parent/child process anomalies.
-- [ ] **Network:** Check Dashboard-5 for matches against known C2/Malware IOCs.
-- [ ] **Persistence:** Search for newly created Services (7045) or Scheduled Tasks (4698).
-- [ ] **Logs:** Export relevant alerts in `.ndjson` or `.csv` for external investigation.
-
----
-
-## 📝 5. Post-Incident Activities (Phase 3)
-
-1. **Root Cause Analysis (RCA):** How did the initial access occur? (Phishing, Exploit, Misconfig).
-2. **Detection Tuning:** Do we need to adjust thresholds in `local_rules.xml`?
-3. **Reporting:** Fill the SOC Incident Report Template including MITRE technique IDs involved.
-
----
-
-END OF INCIDENT RESPONSE RUNBOOK
+[Wazuh agent_control](https://documentation.wazuh.com/current/user-manual/reference/tools/agent-control.html) · [Brute force](Brute-Force-Runbook.md) · [Ayrıcalık](Privilege-Escalation-Runbook.md)

@@ -1,0 +1,13 @@
+<agent_config os="Windows">
+  <!-- Wazuh agents normally collect Security and System. Merge filters into those inputs. -->
+  <localfile>
+    <location>Microsoft-Windows-Sysmon/Operational</location>
+    <log_format>eventchannel</log_format>
+    <query>Event/System[EventID=1 or EventID=8 or EventID=10 or EventID=12 or EventID=13 or EventID=14 or EventID=22 or EventID=25]</query>
+  </localfile>
+  <localfile>
+    <location>Microsoft-Windows-PowerShell/Operational</location>
+    <log_format>eventchannel</log_format>
+    <query>Event/System[EventID=4104]</query>
+  </localfile>
+</agent_config>

@@ -1,203 +1,84 @@
-# SOC Dashboard-6 — Execution & Process Monitoring (Production Template)
+# SOC 06 | Süreç, PowerShell ve Uç Nokta Olayları
 
-**Index pattern:** `wazuh-alerts-*`  
-**Time range:** `Last 24 hours` (default; override per investigation)  
-**Query language:** **DQL**
+Security 4688 ile Sysmon olayları kaynak şemaları ayrılarak okunur. Komut satırı ve script içeriği hassastır. Ham olay erişimini SOC yetkileriyle sınırlandırın.
 
-> Dashboard-6 purpose: Monitor for malicious code execution, suspicious process trees, credential dumping attempts, and script-based attacks (PowerShell/CMD).
+Bu dosya `scripts/catalog.py` üzerinden üretilir. Varsayılan olay penceresi 24 saattir.
 
----
+## Panel 1 — PowerShell script blokları · 4104
 
-## Panel 1 — SOC | Execution | PowerShell Script Block Logging (4104)
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.scriptBlockId`, `data.win.eventdata.messageNumber`, `data.win.eventdata.scriptBlockText`
+- Uzun içerik terim kovasına konmaz. Parçalı script için ScriptBlockId ve MessageNumber kullanın.
 
-**Purpose:** Detect potentially malicious PowerShell scripts being executed in the environment.
-
-**DQL**
-```dql
-data.win.system.eventID:4104 
-AND data.win.eventdata.scriptBlockText:(*invoke-* OR *iex* OR *base64* OR *enc* OR *bypass*)
+```lucene
+data.win.system.providerName:("Microsoft-Windows-PowerShell" OR "PowerShellCore") AND data.win.system.eventID:(4104) AND _exists_:data.win.eventdata.scriptBlockText
 ```
 
-**Visualization:** Data Table
+## Panel 2 — Süreç oluşturma · Security ve Sysmon
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Suspicious PowerShell Scripts`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `soc.parent_process`, `soc.process`, `data.win.eventdata.parentProcessName`, `data.win.eventdata.newProcessName`, `data.win.eventdata.parentImage`, `data.win.eventdata.image`, `data.win.eventdata.commandLine`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.scriptBlockText`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 5
-   - Custom Label: `Script Block Content`
-
-**SOC notes**
-- High volume of 4104 with obfuscation keywords → possible active exploitation or C2 beaconing.
-- Correlate with 4688/Sysmon EID 1 for the parent process (e.g., winword.exe spawning powershell.exe).
-- Severity: **High**
-
----
-
-## Panel 2 — SOC | Execution | Process Creation (4688 / Sysmon 1)
-
-**Purpose:** Monitor for suspicious process creation, focusing on common attacker tools or LOLBAS binaries.
-
-**DQL**
-```dql
-(data.win.system.eventID:4688 OR data.win.system.eventID:1)
-AND data.win.eventdata.parentImage:(*winword.exe OR *excel.exe OR *powershell.exe OR *cmd.exe)
-AND data.win.eventdata.image:(*whoami.exe OR *net.exe OR *nltest.exe OR *vssadmin.exe)
+```lucene
+((data.win.system.channel:Security AND data.win.system.eventID:(4688)) OR (data.win.system.providerName:"Microsoft-Windows-Sysmon" AND data.win.system.eventID:(1)))
 ```
 
-**Visualization:** Data Table
+## Panel 3 — LSASS erişimi · Sysmon 10
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Suspicious Process Spawns`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.sourceImage`, `data.win.eventdata.targetImage`, `data.win.eventdata.grantedAccess`, `data.win.eventdata.callTrace`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.image`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Child Process`
-
-**SOC notes**
-- Office applications spawning system tools → high probability of phishing success.
-- `vssadmin.exe` execution → common indicator of ransomware (shadow copy deletion).
-- Severity: **Critical**
-
----
-
-## Panel 3 — SOC | Credential Access | LSASS Access (Sysmon 10)
-
-**Purpose:** Detect potential credential dumping attempts (e.g., Mimikatz, Procdump) by monitoring access to the LSASS process.
-
-**DQL**
-```dql
-data.win.system.eventID:10 
-AND data.win.eventdata.targetImage:*lsass.exe 
-AND NOT data.win.eventdata.sourceImage:(*msmpeng.exe OR *svchost.exe OR *lsass.exe)
+```lucene
+data.win.system.providerName:"Microsoft-Windows-Sysmon" AND data.win.system.eventID:(10) AND (rule.id:100404 OR soc.target_process:*lsass.exe)
 ```
 
-**Visualization:** Data Table
+## Panel 4 — Uzak thread oluşturma · Sysmon 8
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `LSASS Access Events`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.sourceImage`, `data.win.eventdata.targetImage`, `data.win.eventdata.startModule`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.sourceImage`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Source Image (Potential Dumper)`
-
-**SOC notes**
-- Unknown or non-system process accessing LSASS → high risk of credential theft.
-- Correlate with 4688/Sysmon 1 for the source image's creation time and parent.
-- Severity: **Critical**
-
----
-
-## Panel 4 — SOC | Defense Evasion | Process Injection (Sysmon 8 / 25)
-
-**Purpose:** Detect code injection into other processes, a common technique for defense evasion and persistence.
-
-**DQL**
-```dql
-(data.win.system.eventID:8 OR data.win.system.eventID:25)
-AND NOT data.win.eventdata.sourceImage:(*chrome.exe OR *msedge.exe)
+```lucene
+data.win.system.providerName:"Microsoft-Windows-Sysmon" AND data.win.system.eventID:(8)
 ```
 
-**Visualization:** Data Table
+## Panel 5 — Süreç kurcalama · Sysmon 25
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Injected Process Events`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.image`, `data.win.eventdata.processGuid`, `data.win.eventdata.type`
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
-
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.targetImage`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Target Process`
-
-**SOC notes**
-- Unusual source image (e.g., `cmd.exe`, `powershell.exe`) injecting into `explorer.exe` or `svchost.exe`.
-- Correlate with Dashboard-6 Panel 1 and 2 for preceding execution indicators.
-- Severity: **High → Critical**
-
----
-
-## Panel 5 — SOC | Execution | Long Command Line Analysis
-
-**Purpose:** Identify potential encoded payloads or complex commands that are often used in malicious scripts.
-
-**DQL**
-```dql
-(data.win.system.eventID:4688 OR data.win.system.eventID:1)
-AND data.win.eventdata.commandLine.length > 500
+```lucene
+data.win.system.providerName:"Microsoft-Windows-Sysmon" AND data.win.system.eventID:(25)
 ```
 
-**Visualization:** Data Table
+## Panel 6 — Uzun komut satırı · en az 500 karakter
 
-**Metrics**
-- Aggregation: `Count`
-- Custom Label: `Long Command Lines`
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `soc.process`, `soc.command_length`, `data.win.eventdata.commandLine`
+- Sayısal ingest alanı gerekir. Eşik bir araştırma sinyalidir.
 
-**Buckets (Split rows order)**
-1) Aggregation: `Terms`
-   - Field: `agent.name`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Host`
+```lucene
+((data.win.system.channel:Security AND data.win.system.eventID:(4688)) OR (data.win.system.providerName:"Microsoft-Windows-Sysmon" AND data.win.system.eventID:(1))) AND soc.command_length:[500 TO *]
+```
 
-2) Sub Aggregation: `Terms`
-   - Field: `data.win.eventdata.commandLine`
-   - Order by: `Count`
-   - Order: `Descending`
-   - Size: 10
-   - Custom Label: `Command Line`
+## Panel 7 — Windows olay günlüğü temizleme
 
-**SOC notes**
-- Extremely long commands often contain Base64 encoded scripts or heavy obfuscation.
-- De-obfuscate the command line to reveal the actual intent.
-- Severity: **Medium → High**
+- Görünüm `Olay tablosu (Discover)`
+- Kaynak `wazuh-alerts-*`
+- Zaman alanı `timestamp`
+- Alanlar `agent.name`, `data.win.eventdata.subjectUserName`, `data.win.system.channel`, `rule.description`
 
----
-
-END OF DASHBOARD-6 TEMPLATE
+```lucene
+(data.win.system.channel:Security AND data.win.system.eventID:(1102)) OR (data.win.system.channel:System AND data.win.system.eventID:(104))
+```

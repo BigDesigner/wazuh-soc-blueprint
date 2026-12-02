@@ -1,0 +1,55 @@
+name: Validate SOC blueprint
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check generated files and references
+        run: |
+          python scripts/build_dashboards.py --with-docs --check
+          python -m unittest discover -s tests -v
+      - name: Start isolated OpenSearch and Dashboards
+        run: |
+          sudo sysctl -w vm.max_map_count=262144
+          docker network create soc-validation
+          docker run -d --name soc-search --network soc-validation -p 127.0.0.1:9200:9200 \
+            -e discovery.type=single-node -e DISABLE_INSTALL_DEMO_CONFIG=true -e DISABLE_SECURITY_PLUGIN=true \
+            -e 'OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m' opensearchproject/opensearch:2.19.6
+          docker run -d --name soc-dashboards --network soc-validation -p 127.0.0.1:5601:5601 \
+            -e 'OPENSEARCH_HOSTS=["http://soc-search:9200"]' -e DISABLE_SECURITY_DASHBOARDS_PLUGIN=true \
+            opensearchproject/opensearch-dashboards:2.19.6
+          curl --fail --retry 40 --retry-all-errors --retry-delay 3 --connect-timeout 3 --max-time 10 http://127.0.0.1:9200/
+      - name: Exercise ingest and query fixtures
+        run: python tests/check_opensearch.py
+      - name: Import and check dashboards
+        run: |
+          curl --fail --retry 40 --retry-all-errors --retry-delay 3 --connect-timeout 3 --max-time 10 http://127.0.0.1:5601/api/status > /dev/null
+          curl --fail-with-body --silent --show-error -H 'osd-xsrf: true' \
+            -F 'file=@dashboards/exports/wazuh-soc.ndjson' \
+            http://127.0.0.1:5601/api/saved_objects/_import > import-result.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          package = Path('dashboards/exports/wazuh-soc.ndjson').read_text(encoding='utf-8').splitlines()
+          result = json.loads(Path('import-result.json').read_text(encoding='utf-8'))
+          assert result['success'] and not result.get('errors'), result
+          assert result['successCount'] == len(package), result
+          PY
+          curl --fail-with-body --silent --show-error \
+            http://127.0.0.1:5601/api/saved_objects/dashboard/wazuh-soc-00-overview > /dev/null
+      - name: Print service diagnostics on failure
+        if: failure()
+        run: |
+          docker logs soc-search || true
+          docker logs soc-dashboards || true

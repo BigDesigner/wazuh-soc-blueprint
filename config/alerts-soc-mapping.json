@@ -1,0 +1,16 @@
+{
+  "properties": {
+    "soc": {
+      "properties": {
+        "source_ip": {"type": "ip", "ignore_malformed": true},
+        "destination_ip": {"type": "ip", "ignore_malformed": true},
+        "source_zone": {"type": "keyword"},
+        "command_length": {"type": "integer"},
+        "process": {"type": "keyword", "ignore_above": 1024},
+        "parent_process": {"type": "keyword", "ignore_above": 1024},
+        "target_process": {"type": "keyword", "ignore_above": 1024},
+        "dns_name": {"type": "keyword", "ignore_above": 253}
+      }
+    }
+  }
+}

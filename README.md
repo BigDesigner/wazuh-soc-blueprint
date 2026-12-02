@@ -1,136 +1,43 @@
-<p align="center">
-  <img src="https://img.shields.io/badge/Wazuh-4.x-blue" />&nbsp;
-  <img src="https://img.shields.io/badge/SIEM-Detection%20Engineering-red" />&nbsp;
-  <img src="https://img.shields.io/badge/MITRE-ATT%26CK-purple" />&nbsp;
-  <img src="https://img.shields.io/badge/Status-Production%20Ready-brightgreen" />&nbsp;
-  <img src="https://img.shields.io/badge/Version-v1.0.0-black" />&nbsp;
-  <img src="https://img.shields.io/badge/License-MIT-lightgrey" />
-</p>
-
-<p align="center">
-  <h1 align="center">Wazuh SOC Blueprint</h1>
-  <p align="center">
-    Enterprise-Grade Detection Engineering Framework
-    <br />
-    Authentication • RDP • Privilege Escalation • Persistence • Threat Intel
-  </p>
-</p>
-
----
-
 # Wazuh SOC Blueprint
-Enterprise-Grade Detection Engineering & SOC Dashboard Framework
 
----
+Wazuh 4.14 için içe aktarılabilir SOC çalışma alanı. Paket, 9 ekran ve 65 veri paneli içerir. Varsayılan olay penceresi son 24 saattir. Ekranlar kritik uyarı kuyruğundan kanıt kaydına, zafiyet envanterine ve telemetri sağlığına geçiş sağlar.
 
-## Overview
+## Kurulum
 
-This repository contains a production-ready Security Operations Center (SOC) blueprint built on top of Wazuh.
+1. [Kurulum ve kabul rehberini](docs/OpenSearch-Import-Guide.md) izleyerek veri kaynaklarını, site profilini ve yetkileri hazırlayın.
+2. Deneme tenant’ında [wazuh-soc.ndjson](dashboards/exports/wazuh-soc.ndjson) dosyasını Saved Objects ekranından içe aktarın. Kurum ağları, VPN adres havuzları ve ayrıcalıklı grup SID’leri için siteye özel paket üretin.
+3. Dashboard listesinden **SOC 00 | SOC Genel Bakış** ekranını açın. İlk hesaplamaları Telemetri ekranındaki kaynak durumuyla birlikte okuyun.
+4. [Operasyon kabul tablosunu](docs/Project-Analysis.md#sürüm-kabul-kapıları) gerçek kaynaklarla tamamlayın.
 
-It includes:
+Referans sürüm Wazuh 4.14.10 ve OpenSearch Dashboards 2.19.6. Yerel doğrulama kaydı ve ortam bazında kalan adımlar [proje analizinde](docs/Project-Analysis.md) bulunur.
 
-- Structured SOC dashboards (copy/paste-ready)
-- Detection engineering logic and SOC thresholds
-- Privilege escalation monitoring
-- RDP & authentication abuse detection
-- Persistence & lateral movement tracking
-- Threat intelligence/IOC monitoring templates
-- Escalation guidance and SOC triage notes
-- MITRE ATT&CK mapping overview
+## Analist ekranları
 
----
+| Sıra | Ekran | İlk bakılacak alan |
+|---|---|---|
+| 00 | [SOC Genel Bakış](dashboards/SOC-Dashboard-0-Overview.md) | Kritik kuyruk, etkilenen varlık ve trend |
+| 01 | [Kimlik Doğrulama](dashboards/SOC-Dashboard-1.md) | Giriş eşiği, kaynak, hesap, zaman sırası |
+| 02 | [RDP ve Uzak Erişim](dashboards/SOC-Dashboard-2-RDP-Deep.md) | İnternet sinyali, başarı/hata, VPN ve iç ağ |
+| 03 | [Ayrıcalıklar ve Hesap Değişiklikleri](dashboards/SOC-Dashboard-3-Privilege-Escalation.md) | Ayrıcalıklı SID, aktör, üye ve oturum |
+| 04 | [Kalıcılık, Yanal Hareket ve FIM](dashboards/SOC-Dashboard-4-Persistence.md) | SMB paylaşımı, görev, servis ve dosya değişiklikleri |
+| 05 | [Tehdit İstihbaratı, Ağ ve DNS](dashboards/SOC-Dashboard-5-Threat-Intel-IOC.md) | Pozitif IOC, zararlı kayıtları ve araştırma ipuçları |
+| 06 | [Süreç ve Uç Nokta](dashboards/SOC-Dashboard-6-Execution-Process.md) | PowerShell, süreç, LSASS, Sysmon ve log temizleme |
+| 07 | [Zafiyet ve Uyumluluk](dashboards/SOC-Dashboard-7-Exposure.md) | Kritik CVE bulguları, SCA ve kontrol etiketleri |
+| 08 | [Telemetri Sağlığı](dashboards/SOC-Dashboard-8-Telemetry.md) | Ajan örnekleri, kaynak tazeliği ve veri kapsamı |
 
-## Architecture Assumptions
+## İşletim
 
-- Wazuh Manager 4.x
-- Wazuh Indexer (OpenSearch)
-- Index pattern: `wazuh-alerts-*`
-- Windows auditing enabled (Advanced Audit Policy)
-- Sysmon recommended
-- Cluster health: Green
+- [Wazuh kuralları ve agent ayarları](rules/README.md)
+- [Olay müdahalesi](runbooks/Incident-Response-Runbook.md), [brute force](runbooks/Brute-Force-Runbook.md) ve [ayrıcalık](runbooks/Privilege-Escalation-Runbook.md)
+- [Slack bildirimleri](slack-alerts/Slack-Webhooks-Template.md) ve [index saklama politikası](ilm/Index-Lifecycle-Policy.md)
+- [ATT&CK eşlemeleri](mitre/MITRE-Coverage-Matrix.md) ve [sürüm notları](CHANGELOG.md)
 
----
+## Geliştirme
 
-## Repository Structure
-
-```
-/dashboards
-   SOC-Dashboard-1.md
-   SOC-Dashboard-2-RDP-Deep.md
-   SOC-Dashboard-3-Privilege-Escalation.md
-   SOC-Dashboard-4-Persistence.md
-   SOC-Dashboard-5-Threat-Intel-IOC.md
-
-/rules
-   README.md
-
-/runbooks
-   Incident-Response-Runbook.md
-   Brute-Force-Runbook.md
-   Privilege-Escalation-Runbook.md
-
-/slack-alerts
-   Slack-Webhooks-Template.md
-
-/ilm
-   Index-Lifecycle-Policy.md
-
-/mitre
-   MITRE-Coverage-Matrix.md
+```sh
+python scripts/build_dashboards.py --with-docs
+python scripts/build_dashboards.py --with-docs --check
+python -m unittest discover -s tests -v
 ```
 
----
-
-## Dashboard Coverage
-
-| Dashboard | Focus Area |
-|-----------|------------|
-| Dashboard-1 | Authentication & Correlation |
-| Dashboard-2 | Deep RDP Monitoring |
-| Dashboard-3 | Privilege Escalation |
-| Dashboard-4 | Persistence & Lateral Movement |
-| Dashboard-5 | Threat Intelligence & IOC |
-
----
-
-## Key Event IDs Used
-
-| Event ID | Purpose |
-|----------|---------|
-| 4624 | Successful Logon |
-| 4625 | Failed Logon |
-| 4672 | Special Privileges Assigned |
-| 4688 | Process Creation |
-| 4697 | Service Installed |
-| 4698 | Scheduled Task Created |
-| 4728 | Added to Global Group |
-| 4732 | Added to Local Group |
-| 4756 | Added to Universal Group |
-| 7045 | Service Creation |
-
----
-
-## Operational Threshold Examples
-
-| Condition | Severity |
-|------------|----------|
-| 5 min > 50 failed logins | High |
-| Single IP > 15 fails in 5 min | High |
-| Fail → Success same IP | High |
-| External RDP success | Critical |
-| Admin group membership change | Critical |
-| Service creation + admin context | Critical |
-
----
-
-## Notes
-
-- Exclude machine accounts (`*$`) where applicable.
-- If your field names differ (Windows event channel vs Sysmon vs custom decoders), adjust the KQL field paths accordingly.
-- Prefer 5m histograms for spike detection dashboards.
-
----
-
-Internal SOC Use Only
-
-⚠ This blueprint is provided as a reference architecture. Adapt to your own environment before production deployment.
+MIT lisansı. [Lisans](LICENSE)
