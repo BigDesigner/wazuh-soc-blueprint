@@ -1,15 +1,15 @@
 # Wazuh SOC Blueprint
 
-Wazuh 4.14 için içe aktarılabilir SOC çalışma alanı. Paket, 9 ekran ve 65 veri paneli içerir. Varsayılan olay penceresi son 24 saattir. Ekranlar kritik uyarı kuyruğundan kanıt kaydına, zafiyet envanterine ve telemetri sağlığına geçiş sağlar.
+Wazuh 4.14 için içe aktarılabilir SOC çalışma alanı. Paket, 9 ekran ve 69 veri paneli içerir. Varsayılan olay penceresi son 24 saattir. Ekranlar kritik uyarı kuyruğundan kanıt kaydına, zafiyet envanterine ve telemetri sağlığına geçiş sağlar.
 
 ## Kurulum
 
-1. [Kurulum ve kabul rehberini](docs/OpenSearch-Import-Guide.md) izleyerek veri kaynaklarını, site profilini ve yetkileri hazırlayın.
+1. [Kurulum ve kabul rehberini](.specs/bootstrap.md) izleyerek veri kaynaklarını, site profilini ve yetkileri hazırlayın.
 2. Deneme tenant’ında [wazuh-soc.ndjson](dashboards/exports/wazuh-soc.ndjson) dosyasını Saved Objects ekranından içe aktarın. Kurum ağları, VPN adres havuzları ve ayrıcalıklı grup SID’leri için siteye özel paket üretin.
 3. Dashboard listesinden **SOC 00 | SOC Genel Bakış** ekranını açın. İlk hesaplamaları Telemetri ekranındaki kaynak durumuyla birlikte okuyun.
-4. [Operasyon kabul tablosunu](docs/Project-Analysis.md#sürüm-kabul-kapıları) gerçek kaynaklarla tamamlayın.
+4. [Operasyon kabul tablosunu](.memory-bank/audits/dashboard-suite-analysis.md#sürüm-kabul-kapıları) gerçek kaynaklarla tamamlayın.
 
-Referans sürüm Wazuh 4.14.10 ve OpenSearch Dashboards 2.19.6. Yerel doğrulama kaydı ve ortam bazında kalan adımlar [proje analizinde](docs/Project-Analysis.md) bulunur.
+Referans sürüm Wazuh 4.14.10 ve OpenSearch Dashboards 2.19.6. Yerel doğrulama kaydı ve ortam bazında kalan adımlar [proje analizinde](.memory-bank/audits/dashboard-suite-analysis.md) bulunur.
 
 ## Analist ekranları
 
@@ -26,6 +26,8 @@ Referans sürüm Wazuh 4.14.10 ve OpenSearch Dashboards 2.19.6. Yerel doğrulama
 | 08 | [Telemetri Sağlığı](dashboards/SOC-Dashboard-8-Telemetry.md) | Ajan örnekleri, kaynak tazeliği ve veri kapsamı |
 
 ## İşletim
+
+- [Sentinel çalışma kuralları](.specs/constitution.md), [panel kayıt defteri](.specs/boundary-conditions.md) ve [iş listesi](.tasks/pipeline.md)
 
 - [Wazuh kuralları ve agent ayarları](rules/README.md)
 - [Olay müdahalesi](runbooks/Incident-Response-Runbook.md), [brute force](runbooks/Brute-Force-Runbook.md) ve [ayrıcalık](runbooks/Privilege-Escalation-Runbook.md)

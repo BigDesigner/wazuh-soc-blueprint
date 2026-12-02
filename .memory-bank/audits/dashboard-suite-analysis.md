@@ -4,7 +4,7 @@
 - **Başlangıç** `1605b0b` ve çalışma alanındaki SOC 06 komut uzunluğu taslağı
 - **Hedef** Wazuh 4.14.10 / OpenSearch Dashboards 2.19.6
 
-İnceleme öncesi depo 6 dashboard belgesi, 34 panel taslağı, 6 özel Wazuh kuralı ve uygulamaya dönüştürülmemiş bir import rehberi içeriyordu. Bu çalışma 9 dashboard, 65 veri paneli, 9 gezinme paneli ve 3 veri görünümünü tek NDJSON paketinde birleştirdi.
+İnceleme öncesi depo 6 dashboard belgesi, 34 panel taslağı, 6 özel Wazuh kuralı ve uygulamaya dönüştürülmemiş bir import rehberi içeriyordu. Bu çalışma 9 dashboard, 69 veri paneli, 9 gezinme paneli ve 3 veri görünümünü tek NDJSON paketinde birleştirdi.
 
 ## Dashboard sırası ve kullanım
 
@@ -37,7 +37,7 @@
 | P1 | Toplu rapor olay ve saldırı sayısı gibi okunabiliyordu. Zafiyet, sağlık ve gezinme ekranları yoktu. | Uyarı / vaka / envanter ayrımı. Kritik kuyruk, zafiyet görünümü, telemetri, ortak menü. |
 | P2 | Eski analiz, tekrar envanteri, README ve ATT&CK matrisi farklı dashboard sayıları ve eski eşlemeler içeriyordu. | Ortak katalog, güncel dokümanlar ve test edilen ayrık panel amaçları. |
 
-D1/D2 4625 ortak kaynağını farklı kapsamlarla okur. RDP public sayaç ve ham satırları aynı sorguyu iki işlev için kullanır. D4 FIM tablosu ve trendi de benzer biçimde birbirini tamamlar. [Tekrar kayıtları](AI-Agent-Overlap-Rules.md)
+D1/D2 4625 ortak kaynağını farklı kapsamlarla okur. RDP public sayaç ve ham satırları aynı sorguyu iki işlev için kullanır. D4 FIM tablosu ve trendi de benzer biçimde birbirini tamamlar. [Tekrar kayıtları](../../.specs/boundary-conditions.md)
 
 Teknik karşılaştırma kaynakları [OpenSearch DQL](https://docs.opensearch.org/latest/dashboards/dql/), [Wazuh Sysmon kuralları](https://raw.githubusercontent.com/wazuh/wazuh/v4.14.10/ruleset/rules/0595-win-sysmon_rules.xml), [Windows 4732](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4732), [Windows 4688](https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4688), [VirusTotal](https://documentation.wazuh.com/current/user-manual/capabilities/malware-detection/virus-total-integration.html) ve [IANA IPv4/IPv6 kayıtları](https://www.iana.org/assignments/iana-ipv4-special-registry/) [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/).
 
@@ -45,13 +45,17 @@ Teknik karşılaştırma kaynakları [OpenSearch DQL](https://docs.opensearch.or
 
 | Sıra | Sorumlu rol | Çıkış kriteri |
 |---|---|---|
-| 1. Depo ve paket | SOC mühendisliği | Derleme fark üretmez. 9 dashboard ve 86 nesnenin referansları çözülür. Paneller örtüşmez. Yerel testler ve `git diff --check` geçer. |
-| 2. Platform smoke testi | SIEM platform sahibi | İzole OpenSearch 2.19.6 çalışmasında ingest script derlenir, her filtre gerçek sorgu motorundan geçer, sınır senaryoları beklenen belgeyi döndürür, Saved Objects API 86 nesneyi hatasız alır. |
+| 1. Depo ve paket | SOC mühendisliği | Derleme fark üretmez. 9 dashboard ve 90 nesnenin referansları çözülür. Paneller örtüşmez. Yerel testler ve `git diff --check` geçer. |
+| 2. Platform smoke testi | SIEM platform sahibi | İzole OpenSearch 2.19.6 çalışmasında ingest script derlenir, her filtre gerçek sorgu motorundan geçer, sınır senaryoları beklenen belgeyi döndürür, Saved Objects API 90 nesneyi hatasız alır. |
 | 3. Toplama ve eşleme | Windows/Linux, ağ, bulut ve Wazuh sahipleri | Manager’da gerçek kural zinciri, site ağları ve grup SID’leri, 4624/4625, 4672, 4732, SMB, Sysmon, 4104, FIM, SCA, CVE ve beklenen harici kaynakların en az bir pozitif ve bir negatif örneği doğrulanır. 499/500 komut uzunluğu ve IPv4/IPv6 iç/dış sınırları teyit edilir. |
 | 4. Analist uçtan uca | SOC Tier 1/2 | 9 ekran analist rolünde açılır. 24 saat ve daraltılmış zaman aralıkları doğru çalışır. Menü, tablo, filtre, olaydan Discover’a geçiş ve kaynak yok/boş ekranı kontrol edilir. 24 saat sorgularının p95 hedefi ortam sahibiyle ölçülür. |
 | 5. Operasyon ve geri dönüş | SOC lead ve platform sahibi | Bildirimler doğru kanala tek gider. Saklama/snapshot geri yükleme denemesi ve kaydedilmiş nesne geri alma doğrulanır. Kritik olay için vaka, sahip, SLA ve izolasyon geri alma testi tamamlanır. |
 | 6. Yayın | Değişiklik sahibi | Kurum site paketi ve kabul sonuçları arşivlenir. Wazuh sürümü, indeksler, RBAC, kaynak sahipleri ve her telemetri boşluğunun durumu kaydedilir. |
 
-**Yerel kanıt** Statik testler, deterministik dosyalar, XML/JSON ve referans kontrolleri çalıştırıldı. Bu çalışma alanında Wazuh Manager, Indexer ve Dashboard uçları bulunmadığından canlı import, chart render, kural eşleşmesi ve gerçek veri kabulü henüz doğrulanamadı. İzole platform kontrolleri CI’da, hedef platform kapıları [kurulum rehberinde](OpenSearch-Import-Guide.md) tarif edilir.
+**Yerel kanıt** Statik testler, deterministik dosyalar, XML/JSON ve referans kontrolleri çalıştırıldı. Bu çalışma alanında Wazuh Manager, Indexer ve Dashboard uçları bulunmadığından canlı import, chart render, kural eşleşmesi ve gerçek veri kabulü henüz doğrulanamadı. İzole platform kontrolleri CI’da, hedef platform kapıları [kurulum rehberinde](../../.specs/bootstrap.md) tarif edilir.
 
-**Kapsam** Windows ana algılama profili ve Wazuh’a gelen Linux/macOS, firewall, bulut ve TI sinyalleri. Kurumun vaka yönetimi, IdP, EDR, ağ ve bulut ürününe ait kesin alan eşlemeleri saha konfigürasyonuna bağlıdır. ATT&CK stratejileri ayrı testlerle genişletilir. T1486 için FIM hacmi, T1550.002 için NTLM ve T1071 için DNS/egress araştırma sinyalleri vardır. Teyit akışı [matriste](../mitre/MITRE-Coverage-Matrix.md) tanımlı.
+**Kapsam** Windows ana algılama profili ve Wazuh’a gelen Linux/macOS, firewall, bulut ve TI sinyalleri. Kurumun vaka yönetimi, IdP, EDR, ağ ve bulut ürününe ait kesin alan eşlemeleri saha konfigürasyonuna bağlıdır. ATT&CK stratejileri ayrı testlerle genişletilir. T1486 için FIM hacmi, T1550.002 için NTLM ve T1071 için DNS/egress araştırma sinyalleri vardır. Teyit akışı [matriste](../../mitre/MITRE-Coverage-Matrix.md) tanımlı.
+
+## Birleştirme
+
+Ana dalın DQL standardı, Sentinel dizin düzeni ve 100500/100501/100600/100601 kuralları korunarak import paketiyle birleştirildi. DQL karşılaştırmaları REST ön kontrolünde sorgu motoruna uygun biçime dönüştürülür. Asıl DQL ayrıştırıcısı ve görseller staging arayüzünde doğrulanır.

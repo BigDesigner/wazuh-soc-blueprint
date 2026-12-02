@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from build_dashboards import REFERENCE, dash_key, make_export, read_site, render_docs
 from catalog import build_catalog
+from check_sources import indexer_query
 
 
 class BlueprintTests(unittest.TestCase):
@@ -43,6 +44,7 @@ class BlueprintTests(unittest.TestCase):
             attrs = item['attributes']
             if 'kibanaSavedObjectMeta' in attrs:
                 search = json.loads(attrs['kibanaSavedObjectMeta']['searchSourceJSON'])
+                self.assertEqual(search['query']['language'], 'kuery')
                 if 'indexRefName' in search:
                     self.assertEqual(search['indexRefName'], REFERENCE)
                     self.assertIn(REFERENCE, names)
@@ -83,8 +85,8 @@ class BlueprintTests(unittest.TestCase):
                 seen.add(signature)
 
     def test_documentation_links_point_to_existing_files(self):
-        for directory in (ROOT, ROOT / 'docs', ROOT / 'dashboards', ROOT / 'rules', ROOT / 'runbooks',
-                          ROOT / 'ilm', ROOT / 'slack-alerts', ROOT / 'mitre'):
+        for directory in (ROOT, ROOT / '.specs', ROOT / 'dashboards', ROOT / 'rules', ROOT / 'runbooks',
+                          ROOT / 'ilm', ROOT / 'slack-alerts', ROOT / 'mitre', ROOT / '.memory-bank/audits'):
             for path in directory.glob('*.md'):
                 for link in re.findall(r'\]\(([^)]+)\)', path.read_text(encoding='utf-8')):
                     if '://' in link or link.startswith('#'):
@@ -109,7 +111,11 @@ class BlueprintTests(unittest.TestCase):
         self.assertIn('data.direction:', self.panels[5]['network']['query'])
         self.assertNotIn('data.ioc', self.panels[5]['malware']['query'])
         self.assertNotIn('targetImage', ' '.join(self.panels[6]['tamper']['fields']))
-        self.assertIn('soc.command_length:[500 TO *]', self.panels[6]['long']['query'])
+        self.assertIn('soc.command_length >= 500', self.panels[6]['long']['query'])
+        self.assertIn('100600 OR 100601', self.panels[4]['impact']['query'])
+        self.assertIn('100500 OR 100501', self.panels[6]['log-cleared']['query'])
+        self.assertIn('4624 OR 4625', self.panels[2]['internal-trend']['query'])
+        self.assertIn('data.win.eventdata.newProcessName', self.panels[6]['process-watch']['query'])
         self.assertNotIn('timeFieldName', self.objects['index-pattern', 'wazuh-soc-vulnerabilities']['attributes'])
         queue = self.objects['search', 'wazuh-soc-00-overview-queue']['attributes']
         self.assertEqual(queue['sort'], [['rule.level', 'desc'], ['timestamp', 'desc']])
@@ -122,7 +128,7 @@ class BlueprintTests(unittest.TestCase):
             path.write_text(json.dumps(site), encoding='utf-8')
             records = build_catalog(read_site(path))
             pages = {page['number']: {item['key']: item['query'] for item in page['panels']} for page in records}
-            self.assertEqual(pages[0]['high'], 'rule.level:[10 TO 13]')
+            self.assertEqual(pages[0]['high'], 'rule.level >= 10 AND rule.level < 14')
             self.assertIn('NOT soc.source_ip:("172.20.7.0/24")', pages[2]['internal'])
             self.assertIn('soc.source_ip:("172.20.7.0/24")', pages[2]['vpn'])
             self.assertIn('S-1-5-21-1-2-3-512', pages[3]['admin-add'])
@@ -133,7 +139,9 @@ class BlueprintTests(unittest.TestCase):
 
     def test_rules_and_configuration(self):
         rules = {rule.get('id'): rule for rule in ET.parse(ROOT / 'rules/local_rules.xml').getroot().findall('rule')}
-        self.assertEqual(len(rules), 13)
+        self.assertEqual(len(rules), 17)
+        self.assertTrue({'100500', '100501', '100600', '100601'} <= rules.keys())
+        self.assertEqual(rules['100600'].findtext('mitre/id'), 'T1490')
         self.assertEqual(rules['100200'].findtext('if_sid'), '60228')
         self.assertEqual(rules['100201'].findtext('if_sid'), '61138')
         self.assertEqual(rules['100100'].findtext('if_sid'), '61650')
@@ -147,6 +155,10 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual(policy['ism_template'][0]['index_patterns'], ['wazuh-alerts-4.x-*'])
         self.assertNotIn('rollover', json.dumps(policy))
         self.assertTrue(all(int(rid) >= 100000 for rid in rules))
+
+    def test_dql_comparisons_translate_for_indexer_verification(self):
+        result = indexer_query('rule.level >= 10 AND rule.level < 12 AND label:"v >= 2"')
+        self.assertEqual(result['query_string']['query'], 'rule.level:[10 TO *] AND rule.level:[* TO 12} AND label:"v >= 2"')
 
 
 if __name__ == '__main__':

@@ -5,6 +5,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import re
 import ssl
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -30,11 +31,26 @@ PROBES = {
     'FIM': 'rule.groups:syscheck',
     'SCA': 'rule.groups:sca',
     'Linux auth': 'rule.groups:(sshd OR sudo OR pam)',
-    'Network direction': 'rule.groups:firewall AND _exists_:data.direction',
+    'Network direction': 'rule.groups:firewall AND data.direction:*',
     'Cloud': 'rule.groups:(aws OR azure OR gcp OR office365)',
-    'Normalized source IP': '_exists_:soc.source_ip',
-    'Normalized command length': '_exists_:soc.command_length',
+    'Normalized source IP': 'soc.source_ip:*',
+    'Normalized command length': 'soc.command_length:*',
 }
+
+
+def indexer_query(dql):
+    """Translate this catalog's integer comparisons for the REST query-string API."""
+    def range_term(match):
+        field, operator, value = match.groups()
+        boundary = '[' if '=' in operator else '{'
+        if operator.startswith('>'):
+            return f'{field}:{boundary}{value} TO *]'
+        return f'{field}:[* TO {value}{"]" if operator == "<=" else "}"}'
+
+    fragments = re.split(r'("[^"]*")', dql)
+    for position in range(0, len(fragments), 2):
+        fragments[position] = re.sub(r'([\w.]+)\s*(>=|<=|>|<)\s*(\d+)', range_term, fragments[position])
+    return {'query_string': {'query': ''.join(fragments), 'analyze_wildcard': True}}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -61,7 +77,7 @@ def run(base, ca, site, verify_queries):
     def count(index, time, query=None):
         filters = [{'range': {time: {'gte': 'now-24h', 'lte': 'now'}}}] if time else []
         if query:
-            filters.append({'query_string': {'query': query, 'analyze_wildcard': True}})
+            filters.append(indexer_query(query))
         return request(f'/{index}/_count', {'query': {'bool': {'filter': filters}}})['count']
 
     report = {'sources': {}, 'signals_last_24h': {}, 'query_errors': {}}

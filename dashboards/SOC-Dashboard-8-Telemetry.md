@@ -1,98 +1,235 @@
-# SOC 08 | Telemetri Sağlığı ve Kaynaklar
+# SOC Dashboard-8 — Telemetri Sağlığı ve Kaynaklar (Production Template)
 
-Son sinyalleri kaynak envanteriyle karşılaştırın. Ajan izleme kayıtları durum örnekleridir. Güncel bağlantı durumu ve yönetici/indexer sağlık kontrolleri Wazuh yerleşik ekranlarından teyit edilir. Entegrasyon kurulu değilse sonuç “bilinmiyor” kabul edilir.
+**Index pattern:** `wazuh-monitoring-*`, `wazuh-alerts-*`
+**Time range:** `Last 24 hours` (default; override per investigation)
+**Query language:** **DQL**
 
-Bu dosya `scripts/catalog.py` üzerinden üretilir. Varsayılan olay penceresi 24 saattir.
+> Dashboard-8 purpose: Son sinyalleri kaynak envanteriyle karşılaştırın. Ajan izleme kayıtları durum örnekleridir. Güncel bağlantı durumu ve yönetici/indexer sağlık kontrolleri Wazuh yerleşik ekranlarından teyit edilir. Entegrasyon kurulu değilse sonuç “bilinmiyor” kabul edilir.
 
-## Panel 1 — Ajan bağlantı durumu örnekleri
+Bu dosya `scripts/catalog.py` üzerinden üretilir.
 
-- Görünüm `Olay tablosu (Discover)`
-- Kaynak `wazuh-monitoring-*`
-- Zaman alanı `timestamp`
-- Alanlar `id`, `name`, `status`, `version`, `group`
+---
 
-## Panel 2 — Windows kanalları · ilk ve son sinyal
+## Panel 1 — SOC | Telemetry | Ajan bağlantı durumu örnekleri
 
-- Görünüm `İlk/son zaman tablosu`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `data.win.system.channel`
+**Purpose:** Ajan bağlantı durumu örnekleri görünümünü sağlar.
 
-```lucene
-_exists_:data.win.system.channel
+**DQL**
+```dql
+*
 ```
 
-## Panel 3 — Ajan bazında uyarı tazeliği
+**Visualization:** Saved Search (Discover)
 
-- Görünüm `İlk/son zaman tablosu`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `agent.id`, `agent.name`
+**Metrics**
+- Ham olay satırları.
 
-```lucene
-_exists_:agent.id AND NOT agent.id:000
+**Buckets**
+- Yok.
+- Sütunlar `timestamp`, `id`, `name`, `status`, `version`, `group`
+- Sıralama `timestamp` azalan
+
+**SOC notes**
+- Kaynak `wazuh-monitoring-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 2 — SOC | Telemetry | Windows kanalları · ilk ve son sinyal
+
+**Purpose:** Windows kanalları · ilk ve son sinyal görünümünü sağlar.
+
+**DQL**
+```dql
+data.win.system.channel:*
 ```
 
-## Panel 4 — IP zenginleştirmesi uygulanan kayıtlar
+**Visualization:** Data Table
 
-- Görünüm `Sayaç`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
+**Metrics**
+- `Count` → `Olay`
+- `Min` on `timestamp` → `İlk sinyal`
+- `Max` on `timestamp` → `Son sinyal`
 
-```lucene
-_exists_:soc.source_ip
+**Buckets**
+- Terms → `data.win.system.channel` · ilk `15` · azalan sayım/ölçüm
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 3 — SOC | Telemetry | Ajan bazında uyarı tazeliği
+
+**Purpose:** Ajan bazında uyarı tazeliği görünümünü sağlar.
+
+**DQL**
+```dql
+agent.id:* AND NOT agent.id:000
 ```
 
-## Panel 5 — Komut uzunluğu hesaplanan kayıtlar
+**Visualization:** Data Table
 
-- Görünüm `Sayaç`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
+**Metrics**
+- `Count` → `Olay`
+- `Min` on `timestamp` → `İlk sinyal`
+- `Max` on `timestamp` → `Son sinyal`
 
-```lucene
-_exists_:soc.command_length
+**Buckets**
+- Terms → `agent.id` · ilk `15` · azalan sayım/ölçüm
+- Terms → `agent.name` · ilk `8` · azalan sayım/ölçüm
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 4 — SOC | Telemetry | IP zenginleştirmesi uygulanan kayıtlar
+
+**Purpose:** IP zenginleştirmesi uygulanan kayıtlar görünümünü sağlar.
+
+**DQL**
+```dql
+soc.source_ip:*
 ```
 
-## Panel 6 — Linux / Unix giriş ve sudo uyarıları
+**Visualization:** Metric
 
-- Görünüm `Olay tablosu (Discover)`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `agent.name`, `data.srcip`, `data.srcuser`, `data.dstuser`, `rule.description`
+**Metrics**
+- `Count` → `Olay`
 
-```lucene
+**Buckets**
+- Yok.
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 5 — SOC | Telemetry | Komut uzunluğu hesaplanan kayıtlar
+
+**Purpose:** Komut uzunluğu hesaplanan kayıtlar görünümünü sağlar.
+
+**DQL**
+```dql
+soc.command_length:*
+```
+
+**Visualization:** Metric
+
+**Metrics**
+- `Count` → `Olay`
+
+**Buckets**
+- Yok.
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 6 — SOC | Telemetry | Linux / Unix giriş ve sudo uyarıları
+
+**Purpose:** Linux / Unix giriş ve sudo uyarıları görünümünü sağlar.
+
+**DQL**
+```dql
 rule.groups:(sshd OR sudo OR pam)
 ```
 
-## Panel 7 — Bulut entegrasyonu uyarıları
+**Visualization:** Saved Search (Discover)
 
-- Görünüm `Olay tablosu (Discover)`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `agent.name`, `data.integration`, `rule.groups`, `rule.description`
+**Metrics**
+- Ham olay satırları.
 
-```lucene
+**Buckets**
+- Yok.
+- Sütunlar `timestamp`, `agent.name`, `data.srcip`, `data.srcuser`, `data.dstuser`, `rule.description`
+- Sıralama `timestamp` azalan
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 7 — SOC | Telemetry | Bulut entegrasyonu uyarıları
+
+**Purpose:** Bulut entegrasyonu uyarıları görünümünü sağlar.
+
+**DQL**
+```dql
 rule.groups:(aws OR azure OR gcp OR office365)
 ```
 
-## Panel 8 — Firewall / DNS kaynakları · tazelik
+**Visualization:** Saved Search (Discover)
 
-- Görünüm `İlk/son zaman tablosu`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `decoder.name`
+**Metrics**
+- Ham olay satırları.
 
-```lucene
+**Buckets**
+- Yok.
+- Sütunlar `timestamp`, `agent.name`, `data.integration`, `rule.groups`, `rule.description`
+- Sıralama `timestamp` azalan
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 8 — SOC | Telemetry | Firewall / DNS kaynakları · tazelik
+
+**Purpose:** Firewall / DNS kaynakları · tazelik görünümünü sağlar.
+
+**DQL**
+```dql
 rule.groups:(firewall OR dns) OR (data.win.system.providerName:"Microsoft-Windows-Sysmon" AND data.win.system.eventID:(22))
 ```
 
-## Panel 9 — Wazuh yönetim ve kaynak sağlık olayları
+**Visualization:** Data Table
 
-- Görünüm `Olay tablosu (Discover)`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `agent.name`, `manager.name`, `rule.level`, `rule.description`
+**Metrics**
+- `Count` → `Olay`
+- `Min` on `timestamp` → `İlk sinyal`
+- `Max` on `timestamp` → `Son sinyal`
 
-```lucene
+**Buckets**
+- Terms → `decoder.name` · ilk `15` · azalan sayım/ölçüm
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 9 — SOC | Telemetry | Wazuh yönetim ve kaynak sağlık olayları
+
+**Purpose:** Wazuh yönetim ve kaynak sağlık olayları görünümünü sağlar.
+
+**DQL**
+```dql
 rule.groups:(ossec OR wazuh OR agent_disconnected)
 ```
+
+**Visualization:** Saved Search (Discover)
+
+**Metrics**
+- Ham olay satırları.
+
+**Buckets**
+- Yok.
+- Sütunlar `timestamp`, `agent.name`, `manager.name`, `rule.level`, `rule.description`
+- Sıralama `timestamp` azalan
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+END OF DASHBOARD-8 TEMPLATE

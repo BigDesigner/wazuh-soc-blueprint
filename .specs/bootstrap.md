@@ -35,9 +35,15 @@ IP sınıflandırması OpenSearch IP alanlarına, özel adres aralıklarına ve 
 ## 3. Dashboard’ları içe aktar
 
 1. Staging tenant’ında **Dashboard management → Saved objects → Import** ekranını açın. Varsayılan veya siteye özel NDJSON dosyasını seçin. İlk testte **Request action on conflict** kullanın.
-2. 9 dashboard, 65 veri paneli, 9 gezinme paneli ve 3 veri görünümü olan 86 nesne içe aktarılır. Aynı tenant’ta sürüm güncellemesi için aynı kimliklerle üzerine yazın. Özel linklerin kimlikleri sabit olduğundan **Create new copies** kullanıldığında menü yeni kopyalara kendiliğinden yönlenmez.
+2. 9 dashboard, 69 veri paneli, 9 gezinme paneli ve 3 veri görünümü olan 90 nesne içe aktarılır. Aynı tenant’ta sürüm güncellemesi için aynı kimliklerle üzerine yazın. Özel linklerin kimlikleri sabit olduğundan **Create new copies** kullanıldığında menü yeni kopyalara kendiliğinden yönlenmez.
 3. SOC 00 ekranını açın. Kartlar, grafikler ve ham olay tabloları hata vermeden yüklenmeli. Telemetri ve zafiyet kaynakları hiç oluşturulmadıysa ilgili paneller veri kaynağı hatası gösterebilir. Zenginleştirme alanı veya belirli olay kaynağı eksikse sıfır sonuç veya boş sütun beklenir. Staging verisiyle doğrulanan her kaynak için durumu kabul kaydına ekleyin.
 4. Kaynak eşlemesi kuruma özel ise üç SOC index pattern kaydını düzenleyin ve alanları yenileyin. Çalışan kaynakla bir örnek olayın dashboard, ham olay tablosu ve Discover arasında aynı `id` ile izlenebildiğini doğrulayın.
 5. Kabulden sonra üretim tenant’ındaki mevcut ilgili nesneleri ilişkileriyle dışa aktarın. Site paketi import edilince analist rolleriyle tekrar smoke test yapın. Geri alma için önceki export’u aynı kimliklerle geri içe aktarın. İlk kurulum geri alınırken yalnızca `wazuh-soc-` kimlikli paketin nesnelerini hedefleyin.
 
 [Wazuh dashboard oluşturma](https://documentation.wazuh.com/current/user-manual/wazuh-dashboard/creating-custom-dashboards.html) · [Saved Objects](https://docs.opensearch.org/latest/dashboards/management/saved-objects/) · [Ingest pipeline](https://docs.opensearch.org/latest/api-reference/ingest-apis/ingest-pipelines/)
+
+## İşletim bağlantıları
+
+- Yerel kural kurulumu ve doğrulaması [Kurallar](../rules/README.md).
+- Test, saklama ve geri yükleme [ISM](../ilm/Index-Lifecycle-Policy.md).
+- Bildirim ve kanal testi [Slack kurulumu](../slack-alerts/Slack-Webhooks-Template.md).

@@ -1,84 +1,181 @@
-# SOC 01 | Kimlik Doğrulama ve Korelasyon
+# SOC Dashboard-1 — Kimlik Doğrulama ve Korelasyon (Production Template)
 
-Önce eşik uyarılarına ve trende bakın. Uzun zaman aralığında grafik kovaları büyüyebilir. Sonuç ve zaman sırasını ham olay satırlarında, kullanıcı etki alanı ve hedef host ile teyit edin.
+**Index pattern:** `wazuh-alerts-*`
+**Time range:** `Last 24 hours` (default; override per investigation)
+**Query language:** **DQL**
 
-Bu dosya `scripts/catalog.py` üzerinden üretilir. Varsayılan olay penceresi 24 saattir.
+> Dashboard-1 purpose: Önce eşik uyarılarına ve trende bakın. Uzun zaman aralığında grafik kovaları büyüyebilir. Sonuç ve zaman sırasını ham olay satırlarında, kullanıcı etki alanı ve hedef host ile teyit edin.
 
-## Panel 1 — Başarısız giriş
+Bu dosya `scripts/catalog.py` üzerinden üretilir.
 
-- Görünüm `Sayaç`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
+---
 
-```lucene
-(data.win.system.channel:Security AND data.win.system.eventID:(4625)) OR (NOT _exists_:data.win.system.eventID AND rule.groups:(authentication_failed))
+## Panel 1 — SOC | Auth | Başarısız giriş
+
+**Purpose:** Başarısız giriş görünümünü sağlar.
+
+**DQL**
+```dql
+(data.win.system.channel:Security AND data.win.system.eventID:(4625)) OR (NOT data.win.system.eventID:* AND rule.groups:(authentication_failed))
 ```
 
-## Panel 2 — Aynı kaynaktan giriş hatası eşiği
+**Visualization:** Metric
 
-- Görünüm `Sayaç`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Yerel Wazuh kuralı 50 olay / 300 s. Analist eşiği ve motor eşiği ayrı etiketlenir.
+**Metrics**
+- `Count` → `Olay`
 
-```lucene
+**Buckets**
+- Yok.
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 2 — SOC | Auth | Aynı kaynaktan giriş hatası eşiği
+
+**Purpose:** Aynı kaynaktan giriş hatası eşiği görünümünü sağlar.
+
+**DQL**
+```dql
 rule.id:100300
 ```
 
-## Panel 3 — Başarısız giriş trendi · 5 dk hedef
+**Visualization:** Metric
 
-- Görünüm `Zaman serisi`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Zaman aralığı `5m`
+**Metrics**
+- `Count` → `Olay`
 
-```lucene
-(data.win.system.channel:Security AND data.win.system.eventID:(4625)) OR (NOT _exists_:data.win.system.eventID AND rule.groups:(authentication_failed))
+**Buckets**
+- Yok.
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- Yerel Wazuh kuralı 50 olay / 300 s. Analist eşiği ve motor eşiği ayrı etiketlenir.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 3 — SOC | Auth | Başarısız giriş trendi · 5 dk hedef
+
+**Purpose:** Başarısız giriş trendi · 5 dk hedef görünümünü sağlar.
+
+**DQL**
+```dql
+(data.win.system.channel:Security AND data.win.system.eventID:(4625)) OR (NOT data.win.system.eventID:* AND rule.groups:(authentication_failed))
 ```
 
-## Panel 4 — Windows başarısız giriş kaynakları
+**Visualization:** Line Chart
 
-- Görünüm `Toplam tablosu`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `data.win.eventdata.ipAddress`
+**Metrics**
+- `Count` → `Olay`
 
-```lucene
-data.win.system.channel:Security AND data.win.system.eventID:(4625) AND _exists_:data.win.eventdata.ipAddress AND NOT data.win.eventdata.ipAddress:("-" OR "::1" OR 127.* OR "0.0.0.0") AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
+**Buckets**
+- Date Histogram → `timestamp` · hedef `5m`
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 4 — SOC | Auth | Windows başarısız giriş kaynakları
+
+**Purpose:** Windows başarısız giriş kaynakları görünümünü sağlar.
+
+**DQL**
+```dql
+data.win.system.channel:Security AND data.win.system.eventID:(4625) AND data.win.eventdata.ipAddress:* AND NOT data.win.eventdata.ipAddress:("-" OR "::1" OR 127.* OR "0.0.0.0") AND data.win.eventdata.targetUserName:* AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
 ```
 
-## Panel 5 — Hedeflenen Windows hesapları
+**Visualization:** Data Table
 
-- Görünüm `Toplam tablosu`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `data.win.eventdata.targetDomainName`, `data.win.eventdata.targetUserName`
+**Metrics**
+- `Count` → `Olay`
 
-```lucene
-data.win.system.channel:Security AND data.win.system.eventID:(4625) AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
+**Buckets**
+- Terms → `data.win.eventdata.ipAddress` · ilk `15` · azalan sayım/ölçüm
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 5 — SOC | Auth | Hedeflenen Windows hesapları
+
+**Purpose:** Hedeflenen Windows hesapları görünümünü sağlar.
+
+**DQL**
+```dql
+data.win.system.channel:Security AND data.win.system.eventID:(4625) AND data.win.eventdata.targetUserName:* AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
 ```
 
-## Panel 6 — Kaynak IP zaman çizelgesi · ilk 10
+**Visualization:** Data Table
 
-- Görünüm `Zaman serisi`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `data.win.eventdata.ipAddress`
-- Zaman aralığı `5m`
+**Metrics**
+- `Count` → `Olay`
+
+**Buckets**
+- Terms → `data.win.eventdata.targetDomainName` · ilk `15` · azalan sayım/ölçüm
+- Terms → `data.win.eventdata.targetUserName` · ilk `8` · azalan sayım/ölçüm
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
+
+---
+
+## Panel 6 — SOC | Auth | Kaynak IP zaman çizelgesi · ilk 10
+
+**Purpose:** Kaynak IP zaman çizelgesi · ilk 10 görünümünü sağlar.
+
+**DQL**
+```dql
+data.win.system.channel:Security AND data.win.system.eventID:(4625) AND data.win.eventdata.ipAddress:* AND NOT data.win.eventdata.ipAddress:("-" OR "::1" OR 127.* OR "0.0.0.0") AND data.win.eventdata.targetUserName:* AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
+```
+
+**Visualization:** Line Chart
+
+**Metrics**
+- `Count` → `Olay`
+
+**Buckets**
+- Date Histogram → `timestamp` · hedef `5m`
+- Terms → `data.win.eventdata.ipAddress` · ilk `10` · azalan sayım/ölçüm
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
 - İlk 10 seçimi her zaman kovası içindir. Uzun zaman aralığında kova boyutunu grafik ekseninden doğrulayın.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
-```lucene
-data.win.system.channel:Security AND data.win.system.eventID:(4625) AND _exists_:data.win.eventdata.ipAddress AND NOT data.win.eventdata.ipAddress:("-" OR "::1" OR 127.* OR "0.0.0.0") AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
+---
+
+## Panel 7 — SOC | Auth | Başarı ve hata olayları · zaman sıralı
+
+**Purpose:** Başarı ve hata olayları · zaman sıralı görünümünü sağlar.
+
+**DQL**
+```dql
+data.win.system.channel:Security AND data.win.system.eventID:(4624 OR 4625) AND data.win.eventdata.targetUserName:* AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
 ```
 
-## Panel 7 — Başarı ve hata olayları · zaman sıralı
+**Visualization:** Saved Search (Discover)
 
-- Görünüm `Olay tablosu (Discover)`
-- Kaynak `wazuh-alerts-*`
-- Zaman alanı `timestamp`
-- Alanlar `agent.name`, `data.win.eventdata.targetDomainName`, `data.win.eventdata.targetUserName`, `data.win.eventdata.ipAddress`, `data.win.eventdata.logonType`, `data.win.system.eventID`, `rule.level`
+**Metrics**
+- Ham olay satırları.
+
+**Buckets**
+- Yok.
+- Sütunlar `timestamp`, `agent.name`, `data.win.eventdata.targetDomainName`, `data.win.eventdata.targetUserName`, `data.win.eventdata.ipAddress`, `data.win.eventdata.logonType`, `data.win.system.eventID`, `rule.level`
+- Sıralama `timestamp` azalan
+
+**SOC notes**
+- Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
 - Aynı hesap/etki alanı + kaynak IP + hedef host üzerinde hata sonrası başarıyı zaman sırasıyla doğrulayın.
+- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
-```lucene
-data.win.system.channel:Security AND data.win.system.eventID:(4624 OR 4625) AND _exists_:data.win.eventdata.targetUserName AND NOT data.win.eventdata.targetUserName:(*$ OR "-" OR "ANONYMOUS LOGON")
-```
+---
+
+END OF DASHBOARD-1 TEMPLATE

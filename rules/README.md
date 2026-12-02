@@ -10,6 +10,8 @@
 | 100203 | Sysmon 12/13/14 ve Run/RunOnce anahtarı. |
 | 100300 | 300 saniye içinde aynı `win.eventdata.ipAddress` için 50 başarısız Windows giriş olayı. Ölçüm agent bazındadır. |
 | 100401–100406 | Seçili Windows/Sysmon görünürlüğü. Hacimli kanallar ve hassas alanlar için altyapı ve yetki testi gerekir. |
+| 100500 / 100501 | Windows 1102 / 104 log temizleme uyarıları. SOC 06 üzerinden incelenir. |
+| 100600 / 100601 | Kurtarma engelleme ve 60 saniyede 100 FIM değişikliği. SOC 04 üzerinden ayrı kanıtlarla incelenir. |
 
 VirusTotal pozitif eşleşmesi Wazuh’un yerleşik 87105 kuralından gelir. MISP girdisini kaynak zaman damgası ve IOC geçmişiyle birlikte saklayın. Yetkili özel decoder’lar `threat_intel_positive` grubunu yalnızca teyit edilmiş eşleşmeye atamalı.
 

@@ -37,11 +37,11 @@ def group(*names):
 
 
 def human(field=USER):
-    return f'_exists_:{field} AND NOT {field}:(*$ OR "-" OR "ANONYMOUS LOGON")'
+    return f'{field}:* AND NOT {field}:(*$ OR "-" OR "ANONYMOUS LOGON")'
 
 
 def source_ip():
-    return f'_exists_:{IP} AND NOT {IP}:("-" OR "::1" OR 127.* OR "0.0.0.0")'
+    return f'{IP}:* AND NOT {IP}:("-" OR "::1" OR 127.* OR "0.0.0.0")'
 
 
 def panel(key, title, query='', *, kind='table', fields=(), source='alerts', interval='1h',
@@ -55,7 +55,7 @@ def dashboard(number, slug, title, legacy, intro, *panels):
 
 
 def build_catalog(site):
-    failed = f'({SECURITY} AND {events(4625)}) OR (NOT _exists_:data.win.system.eventID AND {group("authentication_failed")})'
+    failed = f'({SECURITY} AND {events(4625)}) OR (NOT data.win.system.eventID:* AND {group("authentication_failed")})'
     success = f'{SECURITY} AND {events(4624)}'
     rdp = f'{SECURITY} AND {events(4624, 4625)} AND {WIN}logonType:10 AND {human()}'
     rdp_ok = f'{success} AND {WIN}logonType:10 AND {human()}'
@@ -63,8 +63,8 @@ def build_catalog(site):
     local = networks('soc.source_ip', site['internal_networks'])
     vpn = (networks('soc.source_ip', site['vpn_networks']) if site['vpn_networks']
            else 'soc.source_zone:vpn')
-    public = f'_exists_:soc.source_ip AND NOT {networks("soc.source_ip", SPECIAL.split())} AND NOT {local} AND NOT {vpn}'
-    destination = f'_exists_:soc.destination_ip AND NOT {networks("soc.destination_ip", SPECIAL.split())} AND NOT {networks("soc.destination_ip", site["internal_networks"])}'
+    public = f'soc.source_ip:* AND NOT {networks("soc.source_ip", SPECIAL.split())} AND NOT {local} AND NOT {vpn}'
+    destination = f'soc.destination_ip:* AND NOT {networks("soc.destination_ip", SPECIAL.split())} AND NOT {networks("soc.destination_ip", site["internal_networks"])}'
     group_ids = ' OR '.join(f'"{sid}"' for sid in site['privileged_group_sids'])
     admin = f'{SECURITY} AND {events(4728, 4732, 4756)} AND {WIN}targetSid:({group_ids})'
     network_logons = f'{success} AND {WIN}logonType:3 AND {human()}'
@@ -72,13 +72,19 @@ def build_catalog(site):
     malware = f'rule.id:87105 OR {group("malware", "virustotal_malicious", "windows_defender_malware")}'
     service = f'({SECURITY} AND {events(4697)}) OR (data.win.system.channel:System AND {events(7045)})'
     process = f'(({SECURITY} AND {events(4688)}) OR ({SYSMON} AND {events(1)}))'
-    critical = f'{LEVEL}:[{site["critical_rule_level"]} TO *]'
+    office_or_shell = '(*winword.exe OR *excel.exe OR *powershell.exe OR *cmd.exe)'
+    system_tool = '(*whoami.exe OR *net.exe OR *nltest.exe OR *vssadmin.exe)'
+    selected_processes = (
+        f'({SECURITY} AND {events(4688)} AND {WIN}parentProcessName:{office_or_shell} AND {WIN}newProcessName:{system_tool}) '
+        f'OR ({SYSMON} AND {events(1)} AND {WIN}parentImage:{office_or_shell} AND {WIN}image:{system_tool})'
+    )
+    critical = f'{LEVEL} >= {site["critical_rule_level"]}'
     auth_fields = (HOST, WIN + 'targetDomainName', USER, IP, WIN + 'logonType', 'data.win.system.eventID', LEVEL)
     return (
         dashboard(0, 'overview', 'SOC Genel Bakış', 'SOC-Dashboard-0-Overview.md',
             'Kritik kuyruğu inceleyin, ardından ilgili çalışma ekranına geçin. Varsayılan pencere son 24 saattir. Sayılar Wazuh uyarı belgeleridir. Olay vakaları ve müdahale SLA kayıtları kurumun vaka yönetiminde tutulur.',
             panel('critical', 'Kritik uyarılar', critical, kind='metric'),
-            panel('high', 'Yüksek uyarılar', f'{LEVEL}:[10 TO {site["critical_rule_level"] - 1}]', kind='metric'),
+            panel('high', 'Yüksek uyarılar', f'{LEVEL} >= 10 AND {LEVEL} < {site["critical_rule_level"]}', kind='metric'),
             panel('hosts', 'Uyarı üreten varlıklar', 'agent.id:* AND NOT agent.id:000', kind='metric', distinct='agent.id', label='Varlık'),
             panel('volume', 'Toplam uyarı', kind='metric'),
             panel('queue', 'Kritik uyarı kuyruğu', critical, kind='search', fields=(LEVEL, HOST, RULE, 'rule.id', 'rule.mitre.id', 'id'), sort=(LEVEL, TIME)),
@@ -101,6 +107,7 @@ def build_catalog(site):
             panel('users', 'Başarılı RDP kullanıcıları', rdp_ok, fields=(WIN + 'targetDomainName', USER)),
             panel('fail-ips', 'Başarısız RDP kaynakları', f'{rdp_fail} AND {source_ip()}', fields=(IP,)),
             panel('public-rows', 'İnternet RDP olayları · kanıt', f'{rdp_ok} AND {public}', kind='search', fields=auth_fields),
+            panel('internal-trend', 'İç ağ RDP başarı ve hata trendi', f'{rdp} AND {local} AND NOT {vpn}', kind='line', fields=('data.win.system.eventID',)),
             panel('internal', 'İç ağ RDP oturumları', f'{rdp_ok} AND {local} AND NOT {vpn}', fields=(IP, USER, HOST)),
             panel('vpn', 'VPN üzerinden başarılı RDP', f'{rdp_ok} AND {vpn}', fields=(IP, USER, HOST)),
             panel('vpn-spread', 'VPN IP başına RDP hedefi', f'{rdp_ok} AND {vpn}', fields=(IP,), distinct='agent.id', label='Benzersiz hedef', note='VPN IP paylaşımı ve zaman içinde yeniden tahsis için oturum kaydıyla doğrulayın.'),
@@ -121,23 +128,26 @@ def build_catalog(site):
             panel('services', 'Servis kurulumu · 4697 / 7045', service, kind='search', fields=(HOST, WIN + 'serviceName', WIN + 'imagePath', WIN + 'serviceFileName', WIN + 'accountName', 'data.win.system.eventID')),
             panel('autorun', 'Run / RunOnce kayıt defteri değişiklikleri', 'rule.id:100203', kind='search', fields=(HOST, WIN + 'targetObject', WIN + 'image')),
             panel('fim', 'Dosya bütünlüğü değişiklikleri', FIM, kind='search', fields=(HOST, 'syscheck.event', 'syscheck.path', RULE)),
-            panel('fim-trend', 'Dosya bütünlüğü hacmi · 5 dk hedef', FIM, kind='line', interval='5m')),
+            panel('fim-trend', 'Dosya bütünlüğü hacmi · 5 dk hedef', FIM, kind='line', interval='5m'),
+            panel('impact', 'Kurtarma engelleme ve yoğun FIM uyarıları', 'rule.id:(100600 OR 100601)', kind='search', fields=(HOST, LEVEL, 'rule.id', RULE, 'syscheck.path'), note='Kurtarma engelleme ve yoğun dosya değişikliği ayrı sinyallerdir. Olay bağlamını SOC 06 ve FIM satırlarıyla teyit edin.')),
         dashboard(5, 'threat-intelligence', 'Tehdit İstihbaratı, Ağ ve DNS', 'SOC-Dashboard-5-Threat-Intel-IOC.md',
             'Pozitif IOC sonucunu kaynağı ve zamanı ile inceleyin. DNS TLD ve dış trafik panelleri araştırma sinyalidir. Dış trafik yönü bir firewall decoder/entegrasyonundan gelmelidir.',
             panel('ioc', 'Pozitif IOC eşleşmeleri', ioc, kind='search', fields=(HOST, 'data.integration', 'data.ioc.value', 'data.virustotal.source.file', 'data.virustotal.permalink', RULE)),
             panel('malware', 'Zararlı yazılım kanıtları', malware, kind='search', fields=(HOST, 'rule.id', 'data.virustotal.malicious', 'data.virustotal.source.sha1', 'data.virustotal.source.file', 'syscheck.sha256_after', RULE)),
             panel('network', 'Dışa giden bağlantıların hedefleri', f'{group("firewall")} AND data.direction:(outbound OR egress) AND {destination}', fields=('soc.destination_ip',), note='Yalnızca yönü decoder tarafından belirtilen uyarılar. Trafik hacmi ve beaconing ayrı ölçülür.'),
             panel('dns', 'DNS izleme listesi', f'{SYSMON} AND {events(22)} AND soc.dns_name:(*.xyz OR *.top OR *.click OR *.gq)', kind='search', fields=(HOST, 'soc.dns_name', WIN + 'image', WIN + 'queryStatus')),
-            panel('mitre', 'ATT&CK etiketli uyarılar · ilk teknikler', '_exists_:rule.mitre.id', fields=('rule.mitre.id',), note='Çok etiketli belge birden çok kovaya girebilir. Hacim, teknik kapsama oranını veya saldırı evresini ölçmez.')),
+            panel('mitre', 'ATT&CK etiketli uyarılar · ilk teknikler', 'rule.mitre.id:*', fields=('rule.mitre.id',), note='Çok etiketli belge birden çok kovaya girebilir. Hacim, teknik kapsama oranını veya saldırı evresini ölçmez.')),
         dashboard(6, 'execution', 'Süreç, PowerShell ve Uç Nokta Olayları', 'SOC-Dashboard-6-Execution-Process.md',
             'Security 4688 ile Sysmon olayları kaynak şemaları ayrılarak okunur. Komut satırı ve script içeriği hassastır. Ham olay erişimini SOC yetkileriyle sınırlandırın.',
-            panel('powershell', 'PowerShell script blokları · 4104', f'{POWERSHELL} AND {events(4104)} AND _exists_:{WIN}scriptBlockText', kind='search', fields=(HOST, WIN + 'scriptBlockId', WIN + 'messageNumber', WIN + 'scriptBlockText'), note='Uzun içerik terim kovasına konmaz. Parçalı script için ScriptBlockId ve MessageNumber kullanın.'),
+            panel('powershell-watch', 'PowerShell içerik izleme listesi', f'{POWERSHELL} AND {events(4104)} AND {WIN}scriptBlockText:(*invoke-* OR *iex* OR *base64* OR *bypass*)', kind='search', fields=(HOST, WIN + 'scriptBlockId', WIN + 'scriptBlockText'), note='Anahtar sözcükler araştırma sinyali sağlar. İçerik alanı indekslenmeyen uzun kayıtlar için aşağıdaki ham olay panelini kullanın.'),
+            panel('powershell', 'PowerShell script blokları · 4104', f'{POWERSHELL} AND {events(4104)} AND {WIN}scriptBlockText:*', kind='search', fields=(HOST, WIN + 'scriptBlockId', WIN + 'messageNumber', WIN + 'scriptBlockText'), note='Uzun içerik terim kovasına konmaz. Parçalı script için ScriptBlockId ve MessageNumber kullanın.'),
+            panel('process-watch', 'Office veya kabuktan başlatılan seçili araçlar', selected_processes, kind='search', fields=(HOST, WIN + 'parentProcessName', WIN + 'newProcessName', WIN + 'parentImage', WIN + 'image'), note='Meşru yönetim işlemlerini değişiklik kaydı ve süreç ağacıyla ayırın.'),
             panel('process', 'Süreç oluşturma · Security ve Sysmon', process, kind='search', fields=(HOST, 'soc.parent_process', 'soc.process', WIN + 'parentProcessName', WIN + 'newProcessName', WIN + 'parentImage', WIN + 'image', WIN + 'commandLine')),
             panel('lsass', 'LSASS erişimi · Sysmon 10', f'{SYSMON} AND {events(10)} AND (rule.id:100404 OR soc.target_process:*lsass.exe)', kind='search', fields=(HOST, WIN + 'sourceImage', WIN + 'targetImage', WIN + 'grantedAccess', WIN + 'callTrace')),
             panel('thread', 'Uzak thread oluşturma · Sysmon 8', f'{SYSMON} AND {events(8)}', kind='search', fields=(HOST, WIN + 'sourceImage', WIN + 'targetImage', WIN + 'startModule')),
             panel('tamper', 'Süreç kurcalama · Sysmon 25', f'{SYSMON} AND {events(25)}', kind='search', fields=(HOST, WIN + 'image', WIN + 'processGuid', WIN + 'type')),
-            panel('long', 'Uzun komut satırı · en az 500 karakter', f'{process} AND soc.command_length:[500 TO *]', kind='search', fields=(HOST, 'soc.process', 'soc.command_length', WIN + 'commandLine'), note='Sayısal ingest alanı gerekir. Eşik bir araştırma sinyalidir.'),
-            panel('log-cleared', 'Windows olay günlüğü temizleme', f'({SECURITY} AND {events(1102)}) OR (data.win.system.channel:System AND {events(104)})', kind='search', fields=(HOST, WIN + 'subjectUserName', 'data.win.system.channel', RULE))),
+            panel('long', 'Uzun komut satırı · en az 500 karakter', f'{process} AND soc.command_length >= 500', kind='search', fields=(HOST, 'soc.process', 'soc.command_length', WIN + 'commandLine'), note='Sayısal ingest alanı gerekir. Eşik bir araştırma sinyalidir.'),
+            panel('log-cleared', 'Windows olay günlüğü temizleme', f'rule.id:(100500 OR 100501) OR ({SECURITY} AND {events(1102)}) OR (data.win.system.channel:System AND {events(104)})', kind='search', fields=(HOST, WIN + 'subjectUserName', 'data.win.system.channel', RULE))),
         dashboard(7, 'exposure', 'Zafiyet, Yapılandırma ve Uyumluluk', 'SOC-Dashboard-7-Exposure.md',
             'Zafiyet envanteri, CVE–ajan–paket bulgularını gösterir ve global olay zaman penceresini kullanmaz. SCA ve kontrol etkinliği ise uyarı penceresine bağlıdır. Wazuh Vulnerability Detection ve SCA veri akışlarını etkinleştirin.',
             panel('critical', 'Kritik zafiyet bulguları', 'vulnerability.severity:Critical', source='vulnerabilities', kind='metric', label='Bulgu'),
@@ -146,14 +156,14 @@ def build_catalog(site):
             panel('cves', 'Kritik / yüksek CVE ve etkilenen varlık', 'vulnerability.severity:(Critical OR High)', source='vulnerabilities', fields=('vulnerability.id', HOST), label='Bulgu'),
             panel('vuln-rows', 'Zafiyet envanteri · paket ve CVE', 'vulnerability.severity:(Critical OR High)', source='vulnerabilities', kind='search', fields=(HOST, 'vulnerability.id', 'vulnerability.severity', 'vulnerability.score.base', 'package.name', 'package.version')),
             panel('sca', 'SCA yapılandırma kontrolü uyarıları', group('sca'), kind='search', fields=(HOST, 'data.sca.policy', 'data.sca.check.title', 'data.sca.check.result', RULE)),
-            panel('controls', 'PCI DSS etiketli uyarılar', '_exists_:rule.pci_dss', fields=('rule.pci_dss',), note='Uyarı etiketleri denetim kanıtı setine bağlanır. Kontrol başarısı otomatik olarak hesaplanmaz.')),
+            panel('controls', 'PCI DSS etiketli uyarılar', 'rule.pci_dss:*', fields=('rule.pci_dss',), note='Uyarı etiketleri denetim kanıtı setine bağlanır. Kontrol başarısı otomatik olarak hesaplanmaz.')),
         dashboard(8, 'telemetry', 'Telemetri Sağlığı ve Kaynaklar', 'SOC-Dashboard-8-Telemetry.md',
             'Son sinyalleri kaynak envanteriyle karşılaştırın. Ajan izleme kayıtları durum örnekleridir. Güncel bağlantı durumu ve yönetici/indexer sağlık kontrolleri Wazuh yerleşik ekranlarından teyit edilir. Entegrasyon kurulu değilse sonuç “bilinmiyor” kabul edilir.',
             panel('agent-samples', 'Ajan bağlantı durumu örnekleri', source='monitoring', kind='search', fields=('id', 'name', 'status', 'version', 'group')),
-            panel('channels', 'Windows kanalları · ilk ve son sinyal', '_exists_:data.win.system.channel', kind='last', fields=('data.win.system.channel',)),
-            panel('freshness', 'Ajan bazında uyarı tazeliği', '_exists_:agent.id AND NOT agent.id:000', kind='last', fields=('agent.id', HOST)),
-            panel('coverage', 'IP zenginleştirmesi uygulanan kayıtlar', '_exists_:soc.source_ip', kind='metric'),
-            panel('command', 'Komut uzunluğu hesaplanan kayıtlar', '_exists_:soc.command_length', kind='metric'),
+            panel('channels', 'Windows kanalları · ilk ve son sinyal', 'data.win.system.channel:*', kind='last', fields=('data.win.system.channel',)),
+            panel('freshness', 'Ajan bazında uyarı tazeliği', 'agent.id:* AND NOT agent.id:000', kind='last', fields=('agent.id', HOST)),
+            panel('coverage', 'IP zenginleştirmesi uygulanan kayıtlar', 'soc.source_ip:*', kind='metric'),
+            panel('command', 'Komut uzunluğu hesaplanan kayıtlar', 'soc.command_length:*', kind='metric'),
             panel('linux', 'Linux / Unix giriş ve sudo uyarıları', group('sshd', 'sudo', 'pam'), kind='search', fields=(HOST, 'data.srcip', 'data.srcuser', 'data.dstuser', RULE)),
             panel('cloud', 'Bulut entegrasyonu uyarıları', group('aws', 'azure', 'gcp', 'office365'), kind='search', fields=(HOST, 'data.integration', 'rule.groups', RULE)),
             panel('network', 'Firewall / DNS kaynakları · tazelik', f'{group("firewall", "dns")} OR ({SYSMON} AND {events(22)})', kind='last', fields=('decoder.name',)),

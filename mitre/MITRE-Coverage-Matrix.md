@@ -18,9 +18,10 @@ Durumlar bir panelin kapsadığı kanıt türünü gösterir. **Kural** eşleme 
 | T1059.001 | SOC 06 PowerShell 4104 | Sinyal, içerik ve süreç bağlamı |
 | T1003.001 | SOC 06 Sysmon 10, kural 100404 | Kural, erişim maskesi ve kaynak doğrulanır |
 | T1055 | SOC 06 Sysmon 8 ve 25, kural 100405/100406 | Kural, alt teknik süreç bağlamına bağlı |
-| T1070.004 | SOC 06 Windows 1102/System 104 | Sinyal |
+| T1070.001 (Wazuh 4.14) / T1685.005 (güncel ATT&CK) | SOC 06, Windows 1102/104, kural 100500/100501 | Kural |
 | T1071.004 | SOC 05 Sysmon 22 DNS, TLD izleme listesi | Sinyal, DNS/C2 teyidi gerekir |
-| T1486 | SOC 04 FIM hacmi ve uç nokta bağlamı | Sinyal, dosya değişikliği şifreleme kanıtı sağlamaz |
+| T1486 | SOC 04 FIM hacmi ve kural 100601 | Kural, yüksek hacim ek dosya ve uç nokta kanıtıyla teyit edilir |
+| T1490 | SOC 04 kurtarma engelleme, kural 100600 | Kural, süreç bağlamı ve değişiklik onayı doğrulanır |
 | T1219 | SOC 06 süreç ve SOC 05 ağ bağlamı | Ortama özel onaylı yazılım envanteriyle ek korelasyon gerekir |
 
-[T1136 Create Account](https://attack.mitre.org/techniques/T1136/) · [T1003.001 LSASS Memory](https://attack.mitre.org/techniques/T1003/001/) · [MITRE Enterprise](https://attack.mitre.org/matrices/enterprise/)
+[T1136 Create Account](https://attack.mitre.org/techniques/T1136/) · [T1003.001 LSASS Memory](https://attack.mitre.org/techniques/T1003/001/) · [Windows Event Log Clearing](https://attack.mitre.org/techniques/T1685/005/) · [MITRE Enterprise](https://attack.mitre.org/matrices/enterprise/)

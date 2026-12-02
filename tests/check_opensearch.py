@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import sys
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -10,6 +11,8 @@ from uuid import uuid4
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from check_sources import indexer_query
 
 
 def read(path):
@@ -91,8 +94,7 @@ def exercise(base):
         for name, query in queries.items():
             if not query:
                 continue
-            result = call(base, 'POST', f'/{index}/_search', {'size': 100, 'query': {
-                'query_string': {'query': query, 'analyze_wildcard': True}}})
+            result = call(base, 'POST', f'/{index}/_search', {'size': 100, 'query': indexer_query(query)})
             expected = outcomes.get(name.removeprefix('wazuh-soc-'))
             if expected is not None:
                 found = {hit['_id'] for hit in result['hits']['hits']}

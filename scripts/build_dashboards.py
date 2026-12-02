@@ -61,7 +61,7 @@ def ref(name, kind, key):
 
 
 def meta(query='', source=None):
-    search = {'query': {'language': 'lucene', 'query': query}, 'filter': []}
+    search = {'query': {'language': 'kuery', 'query': query}, 'filter': []}
     if source:
         search['indexRefName'] = REFERENCE
     return {'searchSourceJSON': encode(search)}
@@ -80,8 +80,7 @@ def index_patterns(catalog):
                 if panel['distinct']:
                     names.add(panel['distinct'])
                 query = re.sub(r'"[^"]*"', '""', panel['query'])
-                for exists, explicit in re.findall(r'(?<![\w.])(?:_exists_:([A-Za-z][\w.]+)|([A-Za-z][\w.]+):)', query):
-                    names.add(exists or explicit)
+                names.update(re.findall(r'(?<![\w.])([A-Za-z][\w.]+)(?=\s*[:<>])', query))
         fields = []
         for name in sorted(names):
             if name == time:
@@ -221,27 +220,47 @@ def make_export(catalog, site):
 
 
 def render_docs(page):
-    lines = [f'# {dash_title(page)}', '', page['intro'], '',
-             'Bu dosya `scripts/catalog.py` üzerinden üretilir. Varsayılan olay penceresi 24 saattir.', '']
-    names = {'search': 'Olay tablosu (Discover)', 'metric': 'Sayaç', 'line': 'Zaman serisi',
-             'table': 'Toplam tablosu', 'last': 'İlk/son zaman tablosu'}
+    dashboard_number = page['number']
+    patterns = ', '.join(f'`{pattern}`' for pattern in dict.fromkeys(SOURCES[item['source']][0] for item in page['panels']))
+    lines = [f'# SOC Dashboard-{dashboard_number} — {page["title"]} (Production Template)', '',
+             f'**Index pattern:** {patterns}', '**Time range:** `Last 24 hours` (default; override per investigation)',
+             '**Query language:** **DQL**', '', f'> Dashboard-{dashboard_number} purpose: {page["intro"]}', '',
+             'Bu dosya `scripts/catalog.py` üzerinden üretilir.', '', '---', '']
+    names = {'search': 'Saved Search (Discover)', 'metric': 'Metric', 'line': 'Line Chart',
+             'table': 'Data Table', 'last': 'Data Table'}
+    categories = ('KPI', 'Auth', 'RDP', 'Privilege', 'Persistence', 'TI', 'Execution', 'Exposure', 'Telemetry')
+    metric_names = {'count': 'Count', 'cardinality': 'Unique Count', 'min': 'Min', 'max': 'Max'}
     for number, entry in enumerate(page['panels'], 1):
         index, time = SOURCES[entry['source']]
-        lines += [f'## Panel {number} — {entry["title"]}', '',
-                  f'- Görünüm `{names[entry["kind"]]}`', f'- Kaynak `{index}`']
-        if time:
-            lines.append(f'- Zaman alanı `{time}`')
-        if entry['fields']:
-            lines.append('- Alanlar ' + ', '.join(f'`{field}`' for field in entry['fields']))
-        if entry['distinct']:
-            lines.append(f'- Benzersiz değer alanı `{entry["distinct"]}`')
-        if entry['kind'] == 'line':
-            lines.append(f'- Zaman aralığı `{entry["interval"]}`')
+        kind = entry['kind']
+        saved = panel_object(entry['key'], f'SOC {dashboard_number:02}', entry)['attributes']
+        aggs = json.loads(saved['visState'])['aggs'] if kind != 'search' else []
+        lines += [f'## Panel {number} — SOC | {categories[dashboard_number]} | {entry["title"]}', '',
+                  f'**Purpose:** {entry["title"]} görünümünü sağlar.', '', '**DQL**', '```dql',
+                  entry['query'] or '*', '```', '', f'**Visualization:** {names[kind]}', '', '**Metrics**']
+        for metric in (agg for agg in aggs if agg['schema'] == 'metric'):
+            params = metric['params']
+            metric_field = f' on `{params["field"]}`' if 'field' in params else ''
+            lines.append(f'- `{metric_names[metric["type"]]}`{metric_field} → `{params["customLabel"]}`')
+        if kind == 'search':
+            lines.append('- Ham olay satırları.')
+        lines += ['', '**Buckets**']
+        for bucket in (agg for agg in aggs if agg['schema'] != 'metric'):
+            params = bucket['params']
+            if bucket['type'] == 'date_histogram':
+                lines.append(f'- Date Histogram → `{params["field"]}` · hedef `{params["interval"]}`')
+            else:
+                lines.append(f'- Terms → `{params["field"]}` · ilk `{params["size"]}` · azalan sayım/ölçüm')
+        if kind in ('metric', 'search'):
+            lines.append('- Yok.')
+        if kind == 'search':
+            lines.append('- Sütunlar ' + ', '.join(f'`{field}`' for field in saved['columns']))
+            lines.append('- Sıralama ' + ', '.join(f'`{field}` azalan' for field, _ in saved['sort']))
+        lines += ['', '**SOC notes**', f'- Kaynak `{index}`' + (f' · zaman alanı `{time}`.' if time else ' · anlık envanter.')]
         if entry['note']:
             lines.append('- ' + entry['note'])
-        if entry['query']:
-            lines += ['', '```lucene', entry['query'].strip(), '```']
-        lines.append('')
+        lines += ['- İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.', '', '---', '']
+    lines += [f'END OF DASHBOARD-{dashboard_number} TEMPLATE', '']
     return '\n'.join(lines)
 
 
