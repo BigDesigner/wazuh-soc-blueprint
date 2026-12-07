@@ -61,8 +61,8 @@ class BlueprintTests(unittest.TestCase):
             key = 'wazuh-soc-' + dash_key(page)
             nav = self.objects['visualization', key + '-navigation']
             markdown = json.loads(nav['attributes']['visState'])['params']['markdown']
-            links = re.findall(r'\]\(#/view/([^)]*)\)', markdown)
-            self.assertEqual(links, ['wazuh-soc-' + dash_key(item) for item in self.catalog])
+            self.assertIn(page['intro'], markdown)
+            self.assertEqual(re.findall(r'\]\(#/view/([^)]*)\)', markdown), [])
             attrs = self.objects['dashboard', key]['attributes']
             self.assertEqual(attrs['timeFrom'], 'now-24h')
             cells = [entry['gridData'] for entry in json.loads(attrs['panelsJSON'])]

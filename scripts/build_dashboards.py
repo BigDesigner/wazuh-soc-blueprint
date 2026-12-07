@@ -164,13 +164,8 @@ def dash_title(page):
     return f'SOC {page["number"]:02} | {page["title"]}'
 
 
-def menu_text(catalog):
-    return '  ·  '.join(f'[{page["number"]:02} {page["title"]}](#/view/wazuh-soc-{dash_key(page)})' for page in catalog)
-
-
 def make_export(catalog, site):
     records = list(index_patterns(catalog))
-    menu = menu_text(catalog)
     for page in catalog:
         key = dash_key(page)
         source_notes = []
@@ -179,7 +174,7 @@ def make_export(catalog, site):
         if page['slug'] in ('rdp', 'threat-intelligence', 'execution', 'telemetry'):
             source_notes.append('`soc.*` alanları için SOC zenginleştirme pipeline’ı gerekir. Veri yoksa Telemetri ekranından kaynağın geldiğini doğrulayın.')
         source_notes.extend(f'**{item["title"]}.** {item["note"]}' for item in page['panels'] if item['note'])
-        content = page['intro'] + '\n\n' + menu
+        content = page['intro']
         if source_notes:
             content += '\n\n' + '\n'.join('- ' + note for note in source_notes)
         guide = visualization(key + '-navigation', dash_title(page), page['intro'], 'markdown', [],
