@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-7 purpose: Zafiyet envanteri, CVE–ajan–paket bulgularını gösterir ve global olay zaman penceresini kullanmaz. SCA ve kontrol etkinliği ise uyarı penceresine bağlıdır. Wazuh Vulnerability Detection ve SCA veri akışlarını etkinleştirin.
+> Dashboard-7 purpose: Zafiyet envanteri güncel CVE, ajan ve paket bulgularını gösterir. SCA ve kontrol uyarıları seçili zaman aralığına göre gösterilir.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 

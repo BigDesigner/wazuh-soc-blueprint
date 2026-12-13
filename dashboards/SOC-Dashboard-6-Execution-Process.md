@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-6 purpose: Security 4688 ile Sysmon olayları kaynak şemaları ayrılarak okunur. Komut satırı ve script içeriği hassastır. Ham olay erişimini SOC yetkileriyle sınırlandırın.
+> Dashboard-6 purpose: Windows Security 4688, Sysmon ve PowerShell kayıtlarından süreç ve uç nokta olaylarını gösterir. Komut satırı ve script alanları hassas içerik barındırabilir.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 
@@ -31,7 +31,7 @@ data.win.system.providerName:("Microsoft-Windows-PowerShell" OR "PowerShellCore"
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- Anahtar sözcükler araştırma sinyali sağlar. İçerik alanı indekslenmeyen uzun kayıtlar için aşağıdaki ham olay panelini kullanın.
+- Anahtar sözcükler yalnızca indekslenmiş içerikle eşleşir.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---
@@ -57,7 +57,7 @@ data.win.system.providerName:("Microsoft-Windows-PowerShell" OR "PowerShellCore"
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- Uzun içerik terim kovasına konmaz. Parçalı script için ScriptBlockId ve MessageNumber kullanın.
+- ScriptBlockId blok kimliğini, MessageNumber parça sırasını gösterir.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---
@@ -83,7 +83,6 @@ data.win.system.providerName:("Microsoft-Windows-PowerShell" OR "PowerShellCore"
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- Meşru yönetim işlemlerini değişiklik kaydı ve süreç ağacıyla ayırın.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---

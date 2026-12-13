@@ -55,14 +55,23 @@ class BlueprintTests(unittest.TestCase):
             if kind in {'search', 'visualization'}:
                 self.assertEqual(usage[kind, key], 1)
 
-    def test_navigation_and_grid_are_complete(self):
-        self.assertEqual([page['number'] for page in self.catalog], list(range(9)))
+    def test_dashboard_explanations_do_not_direct_users_to_other_views(self):
+        navigation = re.compile(r'\[[^\]]+\]\(|#/view/|\bSOC\s+\d{2}\b|Telemetri ekran|yerleşik ekran|aşağıdaki ham olay panel', re.IGNORECASE)
+        for record in self.records:
+            attrs = record['attributes']
+            with self.subTest(object_id=record['id']):
+                self.assertNotRegex(attrs.get('description', ''), navigation)
         for page in self.catalog:
             key = 'wazuh-soc-' + dash_key(page)
             nav = self.objects['visualization', key + '-navigation']
             markdown = json.loads(nav['attributes']['visState'])['params']['markdown']
             self.assertIn(page['intro'], markdown)
-            self.assertEqual(re.findall(r'\]\(#/view/([^)]*)\)', markdown), [])
+            self.assertNotRegex(markdown, navigation)
+
+    def test_dashboard_grids_are_complete(self):
+        self.assertEqual([page['number'] for page in self.catalog], list(range(9)))
+        for page in self.catalog:
+            key = 'wazuh-soc-' + dash_key(page)
             attrs = self.objects['dashboard', key]['attributes']
             self.assertEqual(attrs['timeFrom'], 'now-24h')
             cells = [entry['gridData'] for entry in json.loads(attrs['panelsJSON'])]

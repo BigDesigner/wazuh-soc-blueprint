@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-3 purpose: Ayrıcalıklı gruplar SID ile belirlenir. Yerel Administrators varsayılandır. Kurumun etki alanı ve özel rol SID’lerini site profiline ekleyin. Grup, hedef üye ve işlemi yapan hesap ayrı alanlardır.
+> Dashboard-3 purpose: Ayrıcalıklı grup değişikliklerini, özel yetkili oturumları ve hesap olaylarını gösterir. Ayrıcalıklı gruplar site profilindeki SID listesiyle belirlenir. Varsayılan grup yerel Administrators grubudur.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 

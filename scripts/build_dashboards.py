@@ -172,7 +172,7 @@ def make_export(catalog, site):
         if page['slug'] == 'rdp' and not site['vpn_networks']:
             source_notes.append('VPN ağları tanımlı değil. VPN panellerinde doğrulanmış `soc.source_zone:vpn` etiketi gerekir.')
         if page['slug'] in ('rdp', 'threat-intelligence', 'execution', 'telemetry'):
-            source_notes.append('`soc.*` alanları için SOC zenginleştirme pipeline’ı gerekir. Veri yoksa Telemetri ekranından kaynağın geldiğini doğrulayın.')
+            source_notes.append('`soc.*` alanları SOC zenginleştirme pipeline’ı tarafından üretilir.')
         source_notes.extend(f'**{item["title"]}.** {item["note"]}' for item in page['panels'] if item['note'])
         content = page['intro']
         if source_notes:

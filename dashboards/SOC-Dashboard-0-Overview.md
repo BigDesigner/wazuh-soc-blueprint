@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-0 purpose: Kritik kuyruğu inceleyin, ardından ilgili çalışma ekranına geçin. Varsayılan pencere son 24 saattir. Sayılar Wazuh uyarı belgeleridir. Olay vakaları ve müdahale SLA kayıtları kurumun vaka yönetiminde tutulur.
+> Dashboard-0 purpose: Kritik uyarı kuyruğu, uyarı hacmi ve etkilenen varlıkların özeti. Varsayılan pencere son 24 saattir. Sayılar Wazuh uyarı belgelerini temsil eder. Vaka ve müdahale SLA kayıtları ayrı tutulur.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 
@@ -196,7 +196,7 @@ rule.level >= 12
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- Sessiz kaynak için Telemetri ekranında beklenen agent ve kanal envanterini karşılaştırın.
+- Tablo, seçili zaman aralığında uyarı üreten kaynakları içerir.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---

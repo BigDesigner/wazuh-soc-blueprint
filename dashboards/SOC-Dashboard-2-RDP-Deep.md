@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-2 purpose: İnternet kaynağı → trend → VPN/iç ağ → ham olaylar. RDP başarısızlık panelleri LogonType 10 kullanır. Bazı ön oturum/NLA olayları için TerminalServices kayıtları ve VPN oturumları ek bağlam sağlar. VPN ağları site profilinde tanımlanır.
+> Dashboard-2 purpose: İnternet, iç ağ ve VPN kaynaklı RDP olaylarını gösterir. RDP başarısızlık panelleri LogonType 10 kayıtlarını kapsar. VPN ağları site profilinde tanımlanır.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 
@@ -29,7 +29,7 @@ data.win.system.channel:Security AND data.win.system.eventID:(4624) AND data.win
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- IP zenginleştirme gerekir. Sıfır sonucunda Telemetri ekranındaki zenginleştirme sayacını doğrulayın.
+- Sayaç, kaynak IP bilgisi zenginleştirilmiş olayları kapsar.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---
@@ -223,7 +223,7 @@ data.win.system.channel:Security AND data.win.system.eventID:(4624) AND data.win
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- VPN IP paylaşımı ve zaman içinde yeniden tahsis için oturum kaydıyla doğrulayın.
+- Paylaşılan veya yeniden atanan VPN IP’leri birden fazla oturuma ait olabilir.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---

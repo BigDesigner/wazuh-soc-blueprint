@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-8 purpose: Son sinyalleri kaynak envanteriyle karşılaştırın. Ajan izleme kayıtları durum örnekleridir. Güncel bağlantı durumu ve yönetici/indexer sağlık kontrolleri Wazuh yerleşik ekranlarından teyit edilir. Entegrasyon kurulu değilse sonuç “bilinmiyor” kabul edilir.
+> Dashboard-8 purpose: Ajan bağlantı örneklerini, veri kaynaklarından gelen son sinyalleri ve zenginleştirilen kayıt sayılarını gösterir. Entegrasyonu kurulu olmayan kaynakların durumu bilinmez.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 

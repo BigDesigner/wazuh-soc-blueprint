@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-5 purpose: Pozitif IOC sonucunu kaynağı ve zamanı ile inceleyin. DNS TLD ve dış trafik panelleri araştırma sinyalidir. Dış trafik yönü bir firewall decoder/entegrasyonundan gelmelidir.
+> Dashboard-5 purpose: Pozitif IOC eşleşmelerini, zararlı yazılım uyarılarını, DNS izleme sonuçlarını ve dış bağlantı hedeflerini gösterir. Dış bağlantı yönü güvenlik duvarı entegrasyonundan gelir.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 

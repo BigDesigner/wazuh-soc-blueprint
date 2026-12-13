@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-1 purpose: Önce eşik uyarılarına ve trende bakın. Uzun zaman aralığında grafik kovaları büyüyebilir. Sonuç ve zaman sırasını ham olay satırlarında, kullanıcı etki alanı ve hedef host ile teyit edin.
+> Dashboard-1 purpose: Giriş hatalarını, eşik uyarılarını ve olay sırasını gösterir. Ham olaylar kullanıcı etki alanı, kaynak IP ve hedef bilgisini içerir. Uzun zaman aralıklarında grafik kovaları büyüyebilir.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 
@@ -147,7 +147,7 @@ data.win.system.channel:Security AND data.win.system.eventID:(4625) AND data.win
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- İlk 10 seçimi her zaman kovası içindir. Uzun zaman aralığında kova boyutunu grafik ekseninden doğrulayın.
+- İlk 10 seçimi her zaman kovası için ayrı hesaplanır.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---
@@ -173,7 +173,6 @@ data.win.system.channel:Security AND data.win.system.eventID:(4624 OR 4625) AND 
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- Aynı hesap/etki alanı + kaynak IP + hedef host üzerinde hata sonrası başarıyı zaman sırasıyla doğrulayın.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---

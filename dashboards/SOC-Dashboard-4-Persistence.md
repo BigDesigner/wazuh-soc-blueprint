@@ -4,7 +4,7 @@
 **Time range:** `Last 24 hours` (default; override per investigation)
 **Query language:** **DQL**
 
-> Dashboard-4 purpose: LogonType 3 genel ağ oturumudur. SMB/paylaşım erişimi için 5140/5145, NTLM için hedef ve ek bağlam kullanın. 4697 ve 7045 aynı servis kurulumuna ait iki ayrı kayıt olabilir.
+> Dashboard-4 purpose: LogonType 3 genel ağ oturumlarını, 5140 ve 5145 ise SMB paylaşım erişimini gösterir. 4697 ve 7045 aynı servis kurulumuna ait iki ayrı kayıt olabilir.
 
 Bu dosya `scripts/catalog.py` üzerinden üretilir.
 
@@ -228,7 +228,7 @@ rule.id:(100600 OR 100601)
 
 **SOC notes**
 - Kaynak `wazuh-alerts-*` · zaman alanı `timestamp`.
-- Kurtarma engelleme ve yoğun dosya değişikliği ayrı sinyallerdir. Olay bağlamını SOC 06 ve FIM satırlarıyla teyit edin.
+- Kural 100600 kurtarma engellemeyi, kural 100601 yoğun dosya değişikliğini temsil eder.
 - İnceleme önceliği olay bağlamı ve varlık kritikliğine göre belirlenir.
 
 ---
