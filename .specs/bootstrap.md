@@ -35,7 +35,7 @@ IP sınıflandırması OpenSearch IP alanlarına, özel adres aralıklarına ve 
 ## 3. Dashboard’ları içe aktar
 
 1. Staging tenant’ında **Dashboard management → Saved objects → Import** ekranını açın. Varsayılan veya siteye özel NDJSON dosyasını seçin. İlk testte **Request action on conflict** kullanın.
-2. 9 dashboard, 69 veri paneli, 9 gezinme paneli ve 3 veri görünümü olan 90 nesne içe aktarılır. Aynı tenant’ta sürüm güncellemesi için aynı kimliklerle üzerine yazın. Özel linklerin kimlikleri sabit olduğundan **Create new copies** kullanıldığında menü yeni kopyalara kendiliğinden yönlenmez.
+2. Paket 9 dashboard, 69 veri paneli, 9 açıklama paneli, 1 ortak logo paneli ve 3 veri görünümü olmak üzere 91 nesne içerir. Aynı tenant’ta sürüm güncellemesi için aynı kimliklerle üzerine yazın. Farklı kimlikle kaydedilmiş manuel dashboard’lar ayrı nesneler olarak kalır.
 3. SOC 00 ekranını açın. Kartlar, grafikler ve ham olay tabloları hata vermeden yüklenmeli. Telemetri ve zafiyet kaynakları hiç oluşturulmadıysa ilgili paneller veri kaynağı hatası gösterebilir. Zenginleştirme alanı veya belirli olay kaynağı eksikse sıfır sonuç veya boş sütun beklenir. Staging verisiyle doğrulanan her kaynak için durumu kabul kaydına ekleyin.
 4. Kaynak eşlemesi kuruma özel ise üç SOC index pattern kaydını düzenleyin ve alanları yenileyin. Çalışan kaynakla bir örnek olayın dashboard, ham olay tablosu ve Discover arasında aynı `id` ile izlenebildiğini doğrulayın.
 5. Kabulden sonra üretim tenant’ındaki mevcut ilgili nesneleri ilişkileriyle dışa aktarın. Site paketi import edilince analist rolleriyle tekrar smoke test yapın. Geri alma için önceki export’u aynı kimliklerle geri içe aktarın. İlk kurulum geri alınırken yalnızca `wazuh-soc-` kimlikli paketin nesnelerini hedefleyin.

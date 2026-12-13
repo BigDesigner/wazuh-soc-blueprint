@@ -1,4 +1,5 @@
 from collections import Counter
+from base64 import b64decode
 from itertools import combinations
 import json
 from pathlib import Path
@@ -11,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from build_dashboards import REFERENCE, dash_key, make_export, read_site, render_docs
+from build_dashboards import LOGO_KEY, LOGO_PATH, REFERENCE, dash_key, make_export, read_site, render_docs
 from catalog import build_catalog
 from check_sources import indexer_query
 
@@ -53,7 +54,8 @@ class BlueprintTests(unittest.TestCase):
                 self.assertEqual({panel['panelRefName'] for panel in panels}, names)
         for kind, key in self.objects:
             if kind in {'search', 'visualization'}:
-                self.assertEqual(usage[kind, key], 1)
+                expected = len(self.catalog) if key == f'wazuh-soc-{LOGO_KEY}' else 1
+                self.assertEqual(usage[kind, key], expected)
 
     def test_dashboard_explanations_do_not_direct_users_to_other_views(self):
         navigation = re.compile(r'\[[^\]]+\]\(|#/view/|\bSOC\s+\d{2}\b|Telemetri ekran|yerleşik ekran|aşağıdaki ham olay panel', re.IGNORECASE)
@@ -72,17 +74,37 @@ class BlueprintTests(unittest.TestCase):
         self.assertEqual([page['number'] for page in self.catalog], list(range(9)))
         for page in self.catalog:
             key = 'wazuh-soc-' + dash_key(page)
-            attrs = self.objects['dashboard', key]['attributes']
+            dashboard = self.objects['dashboard', key]
+            attrs = dashboard['attributes']
             self.assertEqual(attrs['timeFrom'], 'now-24h')
-            cells = [entry['gridData'] for entry in json.loads(attrs['panelsJSON'])]
-            self.assertEqual(len(cells), 1 + len(page['panels']))
+            panels = json.loads(attrs['panelsJSON'])
+            cells = [entry['gridData'] for entry in panels]
+            self.assertEqual(len(cells), 2 + len(page['panels']))
             self.assertEqual(len({cell['i'] for cell in cells}), len(cells))
+            refs = {ref['name']: ref['id'] for ref in dashboard['references']}
+            header = sorted((entry for entry in panels if entry['gridData']['y'] == 0),
+                            key=lambda entry: entry['gridData']['x'])
+            self.assertEqual([refs[entry['panelRefName']] for entry in header],
+                             [f'wazuh-soc-{LOGO_KEY}', key + '-navigation'])
+            self.assertEqual([(entry['gridData']['x'], entry['gridData']['w']) for entry in header],
+                             [(0, 9), (9, 39)])
+            self.assertEqual(header[0]['gridData']['h'], header[1]['gridData']['h'])
+            self.assertTrue(all(entry['embeddableConfig']['hidePanelTitles'] for entry in header))
             for cell in cells:
                 self.assertLessEqual(cell['x'] + cell['w'], 48)
                 self.assertGreater(cell['h'], 0)
             for a, b in combinations(cells, 2):
                 self.assertTrue(a['x'] + a['w'] <= b['x'] or b['x'] + b['w'] <= a['x']
                                 or a['y'] + a['h'] <= b['y'] or b['y'] + b['h'] <= a['y'])
+
+    def test_shared_logo_contains_the_local_png(self):
+        logo = self.objects['visualization', f'wazuh-soc-{LOGO_KEY}']
+        params = json.loads(logo['attributes']['visState'])['params']
+        image = re.search(r'data:image/png;base64,([A-Za-z0-9+/]+={0,2})', params['markdown'])
+        self.assertIsNotNone(image)
+        self.assertEqual(b64decode(image[1], validate=True), LOGO_PATH.read_bytes())
+        self.assertEqual(params['fontSize'], 8)
+        self.assertEqual(logo['references'], [])
 
     def test_catalog_has_no_repeated_views(self):
         seen = set()

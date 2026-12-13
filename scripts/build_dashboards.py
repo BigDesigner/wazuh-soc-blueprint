@@ -1,6 +1,7 @@
 """Build deterministic OpenSearch Dashboards saved objects and panel references."""
 
 import argparse
+from base64 import b64encode
 from ipaddress import ip_network
 from itertools import groupby
 import json
@@ -17,6 +18,8 @@ SOURCES = {
     'vulnerabilities': ('wazuh-states-vulnerabilities-*', None),
 }
 OUT_NAME = 'wazuh-soc.ndjson'
+LOGO_KEY = 'gnncyber-logo'
+LOGO_PATH = ROOT / 'dashboards/assets/gnncyber-logo.png'
 REFERENCE = 'kibanaSavedObjectMeta.searchSourceJSON.index'
 MIGRATIONS = {'dashboard': '7.9.3', 'search': '7.9.3', 'visualization': '7.10.0'}
 
@@ -164,8 +167,20 @@ def dash_title(page):
     return f'SOC {page["number"]:02} | {page["title"]}'
 
 
+def logo_panel():
+    embedded_png = b64encode(LOGO_PATH.read_bytes()).decode('ascii')
+    markdown = (
+        f'---\n\n[![GNNcyber](data:image/png;base64,{embedded_png})](https://gnn.tr)  \n'
+        '###### **GNNcyber** | Managed Detection & Compliance (`gnn.tr`)'
+    )
+    return visualization(LOGO_KEY, 'GNNcyber', 'Managed Detection & Compliance', 'markdown', [],
+                         {'markdown': markdown, 'fontSize': 8, 'openLinksInNewTab': False})
+
+
 def make_export(catalog, site):
     records = list(index_patterns(catalog))
+    logo = logo_panel()
+    records.append(logo)
     for page in catalog:
         key = dash_key(page)
         source_notes = []
@@ -178,10 +193,11 @@ def make_export(catalog, site):
         if source_notes:
             content += '\n\n' + '\n'.join('- ' + note for note in source_notes)
         guide = visualization(key + '-navigation', dash_title(page), page['intro'], 'markdown', [],
-                              {'markdown': content, 'fontSize': 14, 'openLinksInNewTab': False})
-        panels = [guide] + [panel_object(key + '-' + entry['key'], f'SOC {page["number"]:02}', entry) for entry in page['panels']]
-        records.extend(panels)
-        panel_kinds = ['guide'] + [item['kind'] for item in page['panels']]
+                              {'markdown': content, 'fontSize': 10, 'openLinksInNewTab': False})
+        data_panels = [panel_object(key + '-' + entry['key'], f'SOC {page["number"]:02}', entry) for entry in page['panels']]
+        panels = [guide, *data_panels, logo]
+        records.extend([guide, *data_panels])
+        panel_kinds = ['guide', *(item['kind'] for item in page['panels']), 'logo']
         metric_widths = {}
         for kind, group in groupby(enumerate(panel_kinds), key=lambda pair: pair[1]):
             if kind == 'metric':
@@ -191,20 +207,29 @@ def make_export(catalog, site):
                     metric_widths.update((index, 48 // len(row)) for index in row)
         positions = []
         references = []
-        x, y, row_height = 0, 0, 0
+        header_height = 5 + (len(source_notes) + 1) // 3
+        headers = {
+            'logo': {'x': 0, 'y': 0, 'w': 9, 'h': header_height},
+            'guide': {'x': 9, 'y': 0, 'w': 39, 'h': header_height},
+        }
+        x, y, row_height = 0, header_height, 0
         for index, saved in enumerate(panels):
             kind = panel_kinds[index]
-            width, height = {'guide': (48, 12 if source_notes else 7), 'metric': (metric_widths.get(index, 12), 7), 'search': (48, 15),
-                             'line': (48, 13), 'last': (24, 13), 'table': (24, 13)}[kind]
-            if x + width > 48:
-                x, y, row_height = 0, y + row_height, 0
+            if kind in headers:
+                grid = headers[kind]
+            else:
+                width, height = {'metric': (metric_widths.get(index, 12), 7), 'search': (48, 15),
+                                 'line': (48, 13), 'last': (24, 13), 'table': (24, 13)}[kind]
+                if x + width > 48:
+                    x, y, row_height = 0, y + row_height, 0
+                grid = {'x': x, 'y': y, 'w': width, 'h': height}
+                x, row_height = x + width, max(row_height, height)
             panel_index = str(index + 1)
             ref_name = f'panel_{index}'
             positions.append({'panelIndex': panel_index, 'panelRefName': ref_name, 'version': '2.19.6',
-                              'gridData': {'i': panel_index, 'x': x, 'y': y, 'w': width, 'h': height},
-                              'embeddableConfig': {'hidePanelTitles': index == 0}})
+                              'gridData': {'i': panel_index, **grid},
+                              'embeddableConfig': {'hidePanelTitles': kind in headers}})
             references.append({'name': ref_name, 'type': saved['type'], 'id': saved['id']})
-            x, row_height = x + width, max(row_height, height)
         records.append(obj('dashboard', key, {
             'title': dash_title(page), 'description': page['intro'], 'hits': 0, 'version': 1,
             'panelsJSON': encode(positions), 'optionsJSON': encode({'useMargins': True, 'hidePanelTitles': False}),
